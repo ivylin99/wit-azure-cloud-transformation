@@ -11,6 +11,16 @@
     <h1 class="confirmation-card__title" id="confirmation-title">Thank you, {{ registration.first_name }}. Your registration has been submitted.</h1>
     <p class="confirmation-card__lead">Your details were saved successfully.</p>
 
+    {% if duplicate_notice %}
+    <div class="alert alert--info" role="status">
+      {{ icon("info", "alert__icon") }}
+      <div>
+        <p class="alert__title">Already submitted</p>
+        <p>This form was sent again, but it had already been saved. No second registration was created.</p>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="reference" role="group" aria-labelledby="reference-label">
       <p class="reference__label" id="reference-label">Your registration reference</p>
       <p class="reference__value">{{ registration.reference }}</p>
@@ -32,7 +42,7 @@
         <p class="alert__title">This is not an admission decision</p>
         <p>
           A registration is not an offer of admission or enrollment. No confirmation email is sent by this
-          demonstration application.
+          demonstration application. This page is available in this browser for {{ confirmation_minutes }} minutes.
         </p>
       </div>
     </div>

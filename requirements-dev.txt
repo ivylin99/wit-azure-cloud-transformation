@@ -1,3 +1,7 @@
-# Local development and CI tooling only (not deployed to Azure)
-pytest>=8
-ruff>=0.8
+# Local development and CI tooling only (never deployed to Azure).
+# Install together with both apps' requirements.txt files.
+pytest>=8,<10
+# Ruff is pinned to a minor version: new releases can change lint and format results.
+ruff~=0.17.6
+# Dependency vulnerability scanning (PyPI advisory database).
+pip-audit>=2.9,<3

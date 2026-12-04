@@ -41,6 +41,7 @@
 
     <form class="form-card" method="post" action="{{ url_for('register') }}" data-registration-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="submission_token" value="{{ submission_token() }}">
       <p class="form-card__note">
         Fields marked <span class="field__required">*</span> are required. This is a demonstration: please use
         made-up details, not real personal information.

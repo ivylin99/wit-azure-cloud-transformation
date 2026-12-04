@@ -8,6 +8,7 @@ Routes
 """
 
 import os
+import time
 from pathlib import Path
 
 from flask import Flask, redirect, render_template, request, session, url_for
@@ -21,7 +22,22 @@ from forms import FormResult, validate_registration
 from services import RegistrationSaveError, create_registration, find_registration
 
 LAST_REFERENCE_KEY = "last_registration_reference"
+LAST_SAVED_AT_KEY = "last_registration_saved_at"
+DUPLICATE_NOTICE_KEY = "duplicate_submission_notice"
 MIN_PRODUCTION_SECRET_LENGTH = 32
+
+SAVE_FAILED_MESSAGE = (
+    "We could not save your registration. Nothing was submitted. Please try again in a moment."
+)
+STALE_FORM_MESSAGE = (
+    "This form was already submitted or is out of date, so it was not saved again. "
+    "Check your details below and submit the form if you want to register again."
+)
+
+
+def current_time() -> int:
+    """Seconds since the epoch (a function so tests can move the clock)."""
+    return int(time.time())
 
 
 def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
@@ -57,7 +73,25 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
             "institution_short": content.INSTITUTION_SHORT,
             "information_url": app.config["INFORMATION_APP_URL"],
             "csrf_token": security.get_csrf_token,
+            "submission_token": security.get_submission_token,
         }
+
+    def confirmed_reference() -> str | None:
+        """The reference saved by this browser session, if its confirmation has not expired.
+
+        The save time is kept in the signed session cookie, so it cannot be changed by
+        the browser; the server decides whether the confirmation is still available.
+        """
+        reference = session.get(LAST_REFERENCE_KEY)
+        saved_at = session.get(LAST_SAVED_AT_KEY)
+        if not reference or not isinstance(saved_at, int):
+            return None
+        age = current_time() - saved_at
+        if 0 <= age <= app.config["CONFIRMATION_LIFETIME"].total_seconds():
+            return reference
+        for key in (LAST_REFERENCE_KEY, LAST_SAVED_AT_KEY, DUPLICATE_NOTICE_KEY):
+            session.pop(key, None)
+        return None
 
     def render_form(result: FormResult | None = None, status: int = 200, alert: str | None = None):
         result = result or FormResult()
@@ -80,23 +114,36 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
 
     @app.post("/register")
     def register():
+        token_state = security.check_submission_token(
+            request.form.get(security.SUBMISSION_FORM_FIELD, "")
+        )
+        if token_state == security.ALREADY_SUBMITTED and confirmed_reference():
+            # The same form again (Back button, second click): show the original
+            # confirmation instead of saving a duplicate.
+            session[DUPLICATE_NOTICE_KEY] = True
+            return redirect(url_for("confirmation"), code=303)
+
         result = validate_registration(request.form)
+        if token_state != security.FRESH:
+            # Out-of-date form: save nothing, show the values with a new token.
+            return render_form(result, status=409, alert=STALE_FORM_MESSAGE)
         if not result.is_valid:
-            return render_form(result, status=400)
+            return render_form(result, status=400)  # token stays valid for the correction
         try:
             reference = create_registration(database.get_session_factory(), result.values)
         except (SQLAlchemyError, RegistrationSaveError) as exc:
             # Log the failure type only: never the submitted personal data.
+            # The token is not consumed, so the same form can be sent again.
             app.logger.error("Registration could not be saved (%s).", type(exc).__name__)
-            return render_form(
-                result,
-                status=503,
-                alert="We could not save your registration. Nothing was submitted. "
-                "Please try again in a moment.",
-            )
+            return render_form(result, status=503, alert=SAVE_FAILED_MESSAGE)
+
+        # Committed: only now is the submission token used up.
+        security.consume_submission_token()
         # Post/Redirect/Get: the reference travels in the signed session cookie,
         # never in the URL, and refreshing the confirmation page re-sends a GET.
         session[LAST_REFERENCE_KEY] = reference
+        session[LAST_SAVED_AT_KEY] = current_time()
+        session.pop(DUPLICATE_NOTICE_KEY, None)
         return redirect(url_for("confirmation"), code=303)
 
     @app.get("/register")
@@ -105,7 +152,7 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
 
     @app.get("/confirmation")
     def confirmation():
-        reference = session.get(LAST_REFERENCE_KEY)
+        reference = confirmed_reference()
         registration = (
             find_registration(database.get_session_factory(), reference) if reference else None
         )
@@ -113,6 +160,8 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
             return redirect(url_for("index"))
         return render_template(
             "success.html",
+            duplicate_notice=session.pop(DUPLICATE_NOTICE_KEY, False),
+            confirmation_minutes=int(app.config["CONFIRMATION_LIFETIME"].total_seconds() // 60),
             registration=registration,
             campus=content.campus_label(registration.campus),
             school=content.school_label(registration.school),

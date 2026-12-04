@@ -75,3 +75,18 @@ def test_oversized_request_is_rejected(client, csrf_token):
 def test_no_personal_data_in_redirect_url(submit):
     response = submit()
     assert response.headers["Location"] == "/confirmation"
+
+
+def test_malformed_csrf_token_is_rejected_not_a_server_error(client, registrations):
+    # Regression: non-ASCII input made hmac.compare_digest raise TypeError (HTTP 500).
+    client.get("/")
+    response = client.post("/register", data={"csrf_token": "tökén-✓"})
+    assert response.status_code == 400
+    assert "Your session has expired" in response.get_data(as_text=True)
+    assert registrations.count() == 0
+
+
+def test_malformed_submission_token_is_treated_as_stale(submit, registrations):
+    response = submit(submission_token="tökén-✓")
+    assert response.status_code == 409
+    assert registrations.count() == 0

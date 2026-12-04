@@ -95,6 +95,19 @@ def test_development_creates_tables(tmp_path):
         assert inspect(database.get_engine()).get_table_names() == ["registrations"]
 
 
+@pytest.mark.parametrize("environment", ["development", "production"])
+def test_flask_debug_variable_does_not_enable_debug_mode(monkeypatch, tmp_path, environment):
+    # Regression: Flask reads FLASK_DEBUG when the app is created, so a stray
+    # FLASK_DEBUG=1 app setting would have enabled debug mode under gunicorn.
+    monkeypatch.setenv("FLASK_DEBUG", "1")
+    app = create_app(
+        environment,
+        {"SECRET_KEY": "x" * 32, "DATABASE_URL": f"sqlite:///{tmp_path / 'd.db'}"},
+    )
+    assert app.debug is False
+    assert app.config["PROPAGATE_EXCEPTIONS"] is None
+
+
 def test_production_uses_secure_cookies():
     app = create_app("production", {"SECRET_KEY": "x" * 32, "DATABASE_URL": "sqlite://"})
     assert app.config["SESSION_COOKIE_SECURE"] is True

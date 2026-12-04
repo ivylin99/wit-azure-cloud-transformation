@@ -55,7 +55,8 @@ def test_form_collects_only_the_required_fields(client):
     # Data minimization: no password, date of birth, ID, address or payment fields.
     html = client.get("/").get_data(as_text=True)
     names = set(re.findall(r'<(?:input|select|textarea)[^>]*\sname="([^"]+)"', html))
-    expected = {"csrf_token", "first_name", "last_name", "email", "campus", "school", "program"}
+    expected = {"csrf_token", "submission_token", "first_name", "last_name", "email"}
+    expected |= {"campus", "school", "program"}
     assert names == expected | {"confirm"}
     assert 'type="password"' not in html
 
