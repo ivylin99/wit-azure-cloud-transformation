@@ -1,6 +1,9 @@
 -- WIT Student Registration: Azure SQL Database schema (T-SQL)
--- DRAFT (Phase 1). Not yet executed against any Azure resource.
--- Must match registration-app/models.py.
+-- Not yet executed against any Azure resource. In production the app does not create
+-- tables (AUTO_CREATE_TABLES is off), so this script is applied once by an admin.
+-- Columns, types and constraints must match registration-app/models.py (checked by
+-- registration-app/tests/test_database.py at the DDL level, not on a live database).
+-- NVARCHAR stores Unicode names; DATETIMEOFFSET stores the UTC timestamp.
 
 IF OBJECT_ID(N'dbo.registrations', N'U') IS NULL
 BEGIN

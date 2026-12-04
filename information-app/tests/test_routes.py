@@ -15,7 +15,12 @@ def test_unknown_route_returns_404(client):
 
 
 def test_static_assets_are_served(client):
-    for path in ("/static/css/tokens.css", "/static/css/style.css", "/static/js/main.js"):
+    for path in (
+        "/static/css/tokens.css",
+        "/static/css/components.css",
+        "/static/css/style.css",
+        "/static/js/main.js",
+    ):
         assert client.get(path).status_code == 200, path
 
 

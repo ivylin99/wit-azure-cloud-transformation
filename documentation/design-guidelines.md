@@ -26,8 +26,9 @@ raw values, so a change in one place updates the whole design.
 
 | Item | Location |
 |---|---|
-| Source of truth | `design-system/tokens.css` |
-| Deployed copies | `information-app/static/css/tokens.css`, `registration-app/static/css/tokens.css` |
+| Source of truth | `design-system/tokens.css` (tokens) and `design-system/components.css` (shared base, layout, buttons, cards, badges, header shell, footer) |
+| Deployed copies | `information-app/static/css/` and `registration-app/static/css/` (`tokens.css`, `components.css`) |
+| Load order | `tokens.css` → `components.css` → the app's own `style.css` |
 | Sync / verify | `python scripts/sync_design_tokens.py` / `python scripts/sync_design_tokens.py --check` |
 
 Each app ships its own copy because each is deployed on its own to App Service: neither
@@ -103,15 +104,20 @@ documentation; the media queries repeat these literal values.
 
 Jinja macros live in `information-app/templates/macros/ui.html`.
 
-## Components planned for the registration app (Phase 3)
+## Components (registration website, Phase 3)
 
 | Component | Specification |
 |---|---|
-| Form field | Label above the input, help text below, 1 px border, teal focus ring; error text in `--color-error` linked with `aria-describedby` |
-| Error summary | Listed at the top of the form, linking to each invalid field; `role="alert"` |
-| Status message | Success, error and info banners using the status tokens; `role="status"` or `role="alert"` |
-| Select | Native `<select>` (campus, school, program), styled consistently with inputs |
-| Confirmation | Card showing the registration reference with a clear next step |
+| Header | Shared navy header shell with the app title ("Student Registration", shown from 768 px) and a "Back to the WIT website" link |
+| Step list | Four numbered steps in the page intro, matching the four form sections |
+| Form field | Jinja macros `text_field()` and `select_field()`: label above, help text, 1 px border, teal focus ring, input text at least 16 px (no zoom on iOS); error text in `--color-error` with an icon, linked with `aria-describedby`, and `aria-invalid` on the input |
+| Error summary | Top of the form, `role="alert"`, focused after a failed submit, links to each invalid field; title counts the problems |
+| Select | Native `<select>` with a custom arrow; programs grouped by school in `<optgroup>`s |
+| Review | Live summary of the entered values before submitting (JavaScript); a short text fallback without JavaScript |
+| Alert | Info and error banners using the status tokens |
+| Confirmation | Card with a success accent, a highlighted registration reference and a summary list |
+
+Jinja macros live in `registration-app/templates/macros/ui.html`.
 
 ## Accessibility checklist
 

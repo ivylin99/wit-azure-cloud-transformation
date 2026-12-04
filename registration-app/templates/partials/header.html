@@ -1,0 +1,13 @@
+{% from "macros/ui.html" import brand, icon %}
+<header class="site-header">
+  <div class="container site-header__inner">
+    <div class="app-identity">
+      {{ brand(url_for("index"), institution_short, institution_name) }}
+      <span class="app-identity__divider" aria-hidden="true"></span>
+      <span class="app-identity__title">Student Registration</span>
+    </div>
+    <a class="header-link" href="{{ information_url }}">
+      {{ icon("arrow-left", "header-link__icon") }}<span>Back to <span class="header-link__long">the </span>WIT website</span>
+    </a>
+  </div>
+</header>

@@ -10,12 +10,12 @@ Run each app's tests separately: both apps have a module named `app`.
 | ID | Test | Expected result | Status |
 |---|---|---|---|
 | L-01 | Information app: `/` returns 200 (HTML) | 200 OK | Pass (Phase 2) |
-| L-02 | Registration app starts and `/` returns 200 | 200 OK | Pass (Phase 1, re-run Phase 2) |
-| L-03 | Registration config switching (development/testing/production) | Correct config class; unknown value rejected | Pass (Phase 1, re-run Phase 2) |
-| L-04 | Valid registration stored | Record persisted; reference generated | Pending (Phase 3) |
-| L-05 | Invalid registration input rejected | Form re-displayed with errors; nothing stored | Pending (Phase 3) |
-| L-06 | Confirmation page shows reference | Reference displayed | Pending (Phase 3) |
-| L-07 | Internal errors hidden from users | Generic error page; no stack trace | Pending (Phase 3) |
+| L-02 | Registration app starts and `/` returns 200 | 200 OK | Pass (Phase 3) |
+| L-03 | Registration config switching (development/testing/production) | Correct config class; unknown value rejected; production requires `SECRET_KEY` and `DATABASE_URL` | Pass (Phase 3) |
+| L-04 | Valid registration stored | One row persisted; unique reference generated | Pass (Phase 3) |
+| L-05 | Invalid registration input rejected (missing, too long, bad email, unknown codes, school/program mismatch, unconfirmed) | 400; form re-shown with errors and values; nothing stored | Pass (Phase 3) |
+| L-06 | Confirmation page shows reference | Reference and summary shown after a 303 redirect | Pass (Phase 3) |
+| L-07 | Internal errors hidden from users | Generic 503 message; no stack trace; nothing stored; no form data in logs | Pass (Phase 3) |
 | L-08 | Ruff lint and format checks | No errors | Pass (local, Phase 2); CI pending |
 | L-09 | Information app: `/health` | `{"status": "ok"}` | Pass (Phase 2) |
 | L-10 | Calgary, Edmonton, Lethbridge rendered with correct main/branch roles | All present | Pass (Phase 2) |
@@ -29,7 +29,26 @@ Run each app's tests separately: both apps have a module named `app`.
 | L-18 | One `h1`, no skipped heading levels | Valid outline | Pass (Phase 2) |
 | L-19 | Mobile toggle has `aria-controls`/`aria-expanded`; skip link targets `main` | Present | Pass (Phase 2) |
 | L-20 | Static assets served (tokens.css, style.css, main.js) | 200 OK | Pass (Phase 2) |
-| L-21 | Design token copies match `design-system/tokens.css` (`scripts/sync_design_tokens.py --check`) | In sync | Pass (Phase 2) |
+| L-21 | Design system copies match `design-system/` (`scripts/sync_design_tokens.py --check`) | In sync | Pass (Phase 3: tokens.css and components.css) |
+| L-22 | CSRF: POST without a token, with a wrong token or without a session | 400; nothing stored | Pass (Phase 3) |
+| L-23 | Refresh after submit | Confirmation shown again; still one row (PRG) | Pass (Phase 3) |
+| L-24 | Confirmation without a session reference, or from another browser session | Redirect to the form; no data shown | Pass (Phase 3) |
+| L-25 | Duplicate reference generated | Retried with a new reference; after 5 collisions a generic error | Pass (Phase 3) |
+| L-26 | HTML and SQL-like text in names | Escaped on output; rejected by the name rules; stored safely via the ORM | Pass (Phase 3) |
+| L-27 | Oversized request body | 413 error page | Pass (Phase 3) |
+| L-28 | Registration app security headers and `Cache-Control: no-store` on HTML; cookie `HttpOnly`, `SameSite=Lax` (and `Secure` in production) | Present | Pass (Phase 3) |
+| L-29 | `INFORMATION_APP_URL` default, config and environment override; invalid values rejected | Links use the URL; `ValueError` for invalid | Pass (Phase 3) |
+| L-30 | Tests never use the development database | Each test uses a temporary SQLite file | Pass (Phase 3) |
+| L-31 | Environment variable read for `INFORMATION_APP_URL` (config module reloaded, not patched) | Links use the URL | Pass (Phase 3 review) |
+| L-32 | Development without `SECRET_KEY` uses a random key, never a key from the code | Different random key per start | Pass (Phase 3 review) |
+| L-33 | Production rejects a `SECRET_KEY` shorter than 32 characters | `RuntimeError` | Pass (Phase 3 review) |
+| L-34 | Production does not create tables; development does | No tables / `registrations` created | Pass (Phase 3 review) |
+| L-35 | Model compiles to `NVARCHAR` and `DATETIMEOFFSET` for SQL Server; schema scripts match the model | Matching DDL | Pass (Phase 3 review; DDL only, no live Azure SQL) |
+| L-36 | Unicode names round-trip through SQLite; `created_at` is the current UTC time | Values unchanged | Pass (Phase 3 review) |
+| L-37 | Each app's tests pass when the app folder is copied on its own (independent deployment) | 24 and 109 passed (2 schema-file tests need the repo) | Pass (Phase 3 review, manual) |
+
+Latest run (2026-12-03): information app 24 passed, registration app 111 passed, Ruff lint
+and format clean, design-system files in sync.
 
 ## Browser checks: informational website (Phase 2, 2026-12-03)
 
@@ -55,6 +74,55 @@ screenshots was **manual**.
 Not yet tested: real mobile devices, Safari and Firefox, screen readers (VoiceOver/NVDA),
 200 % browser zoom, and automated accessibility audit tools (for example axe or Lighthouse,
 which were not installed).
+
+After extracting the shared `components.css` in Phase 3, the information site was
+re-checked: computed styles of all 268 elements matched the Phase 2 baseline at 1440 and
+390 px (0 differences).
+
+## Browser checks: registration website (Phase 3, 2026-12-03)
+
+Same method as above (Chrome, local server, `srcdoc` iframes for exact widths).
+Screenshots: `evidence/raw/phase-3/` (local only, git-ignored).
+
+| Check | 1440 | 1280 | 768 | 390 | Type |
+|---|---|---|---|---|---|
+| No horizontal overflow (form, error state, confirmation) | Pass | Pass | Pass | Pass | Automated |
+| Layout: form + side cards in 2 columns (≥1024) or stacked | 2 | 2 | 1 | 1 | Automated |
+| Touch targets ≥ 44 px; input text ≥ 16 px | Pass | Pass | Pass | Pass | Automated |
+| No console errors | Pass | n/a | n/a | n/a | Automated |
+| Visual review of form, errors, review and confirmation | Pass | Pass | Pass | Pass | Manual (screenshots) |
+
+| Workflow check | Result | Type |
+|---|---|---|
+| Empty submit: 7 inline errors, error summary focused, `aria-invalid` set | Pass | Automated |
+| Email error shown on leaving the field | Pass | Automated |
+| Choosing a school filters the programs; changing school clears an incompatible program and says why | Pass | Automated |
+| Review summary updates as fields change | Pass | Automated |
+| Valid submit (Unicode name) → confirmation with reference; refresh keeps one row | Pass | Automated + SQLite query |
+| Server error state keeps entered values, including a school/program mismatch | Pass | Automated |
+| Without JavaScript: all programs grouped by school, review fallback text, native validation | Pass | Automated |
+| Tab order logical; one `h1`; no positive `tabindex` | Pass | Automated |
+| Links between the two sites in both directions | Pass | Automated |
+| Server log contains no form contents | Pass | Manual |
+
+### Phase 3 review re-run (2026-12-03)
+
+| Check | Result | Type |
+|---|---|---|
+| Informational site → "Register as a student" → registration form | Pass | Automated (real click) |
+| Typing with the keyboard; email error on leaving the field; error clears when fixed | Pass | Automated (real keystrokes) |
+| Business programs listed for School of Business; switching to School of IT clears Accounting with a message | Pass | Automated |
+| Submit without confirmation: summary with 1 problem, focus moves to summary; summary link focuses the checkbox | Pass | Automated |
+| Valid submit → `/confirmation` with reference; reload shows the same reference; one new row in SQLite | Pass | Automated + read-only SQLite query |
+| "Back to the WIT website" returns to the informational site | Pass | Automated |
+| Server-side validation without the browser (`curl`): missing CSRF 400, bad email and school/program mismatch 400 | Pass | Automated |
+| Configurable URLs on running servers (`INFORMATION_APP_URL`, `REGISTRATION_APP_URL` set to test hostnames); `javascript:` URL refused at startup | Pass | Automated |
+| No horizontal overflow at 320 px (WCAG reflow width) and 640/720 px (equivalent to 200 % zoom on 1280/1440 px windows) on the form and confirmation | Pass | Automated (simulated with viewport width; real browser zoom not tested) |
+| No console errors | Pass | Automated |
+| Server log contains no names or email addresses | Pass | Automated (log search) |
+
+Not available on the test machine: Firefox (not installed) and Safari automation (needs
+`safaridriver --enable`, a system setting that was not changed).
 
 ## Azure (manual, with evidence)
 
