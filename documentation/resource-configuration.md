@@ -9,9 +9,13 @@
 |---|---|
 | Primary region | Canada Central |
 | Secondary region | Canada East |
-| Implementation subscription | Azure for Students |
+| Implementation subscription | Personal Azure Pay-As-You-Go subscription (academic demonstration only; no credit or spending limit, so a budget with alerts is created first: [cost-management.md](cost-management.md)) |
+| Production design | Proposed WIT production subscription architecture, unchanged; the personal demonstration subscription does not replace it |
 | Currency | CAD |
 | Naming format | `<resource-type>-wit-<purpose>[-<suffix>]` |
+
+The names, regions and tags below are used for the academic demonstration in the personal
+Pay-As-You-Go subscription and follow the proposed production design.
 
 ## Resources
 

@@ -4,9 +4,32 @@
 > No prices in this repository are claimed as actual costs until verified with
 > the Azure Pricing Calculator and billing data.
 
+## Subscription
+
+The academic demonstration is deployed to the author's existing personal **Azure
+Pay-As-You-Go** subscription (not Azure for Students). This subscription is used for the
+demonstration only; the proposed WIT production subscription architecture is unchanged. The
+proposals, estimates and spend on this page are for the demonstration subscription, not
+for the proposed WIT production subscription.
+
+Pay-As-You-Go has **no credit and no spending limit**: every billable resource is charged
+to the payment method on file from the moment it exists. Therefore:
+
+- Prefer free tiers wherever they are eligible and compatible: App Service **F1** and the
+  **Azure SQL Database free offer** with `AutoPause` when the free limits are exhausted
+  (never "continue using the database for additional charges")
+- Before creating anything, create a **Cost Management budget** with email alerts
+  (for example at 50 %, 80 % and 100 % of a small monthly amount, and a forecast alert).
+  A budget only sends alerts; it does **not** stop resources or charges
+- Check eligibility of each free offer on this subscription at creation time; a free
+  offer used earlier on the subscription may no longer be available
+- Review Cost Management (cost analysis by resource group and tag) after each deployment
+  session and delete resources promptly after the evidence is captured
+
 ## Principles
 
-- Use the Azure for Students subscription and its credit
+- Use the personal Pay-As-You-Go subscription for the demonstration only, with a budget
+  and alerts in place first
 - Choose the lowest SKU that meets each demo requirement; no premium SKUs
 - Price every billable resource in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/)
   (Canada Central, CAD) and get approval **before** creating it
@@ -31,8 +54,8 @@
 
 | Resource | Proposal | Why |
 |---|---|---|
-| App Service Plan `asp-wit-web` | **F1 (Free), Linux** first, to see whether its limits are acceptable for both apps and the demonstration; **B1 (Basic)** only if needed | Lowest cost. B1 gives dedicated compute and Always On but is billed hourly while the plan exists |
-| Azure SQL `sqldb-wit-registration` | **Serverless General Purpose with the free offer** (auto-pause when free limits are exhausted), if offered on the subscription | No charge within the monthly free limits; nothing else needed for a demo |
+| App Service Plan `asp-wit-web` | **F1 (Free), Linux** first (no charge on Pay-As-You-Go), to see whether its limits are acceptable for both apps and the demonstration; **B1 (Basic)** only if needed | Lowest cost. B1 gives dedicated compute and Always On but is billed hourly while the plan exists |
+| Azure SQL `sqldb-wit-registration` | **Serverless General Purpose with the free offer** (auto-pause when free limits are exhausted), if the Pay-As-You-Go subscription is eligible | No charge within the monthly free limits; with `AutoPause` the database pauses instead of billing. A database created without the free offer is billed |
 
 ## Estimate (to complete with the Azure Pricing Calculator)
 
