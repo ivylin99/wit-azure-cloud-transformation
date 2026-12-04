@@ -72,15 +72,41 @@ Run each app's tests separately: both apps have a module named `app`.
 | S-02 | pip-audit with the vulnerability service unreachable | Exit code 1 (not a pass) | Pass |
 
 | I-12 | Same form sent again under gunicorn → original confirmation with notice, no new record | 303, notice, count unchanged | Pass |
-| I-13 | 4 identical copies of one form sent simultaneously (2 workers) | No server errors; each request 303/409; 1–4 records. Observed: 4 records (documented limitation) | Pass |
+| I-13 | Identical copies of one form sent simultaneously (2 workers) | Phase 4: 1–4 records accepted (observed 4, documented limitation). **Phase 5 preparation: 6 copies → exactly 1 record, all 303 to the same confirmation** (UNIQUE submission key; 8 repeated runs) | Pass |
 | L-39 | One-time submission token: resubmission → original confirmation; repeated resubmissions; correct-and-resubmit after 400; retry after a database failure (503); missing/forged/malformed token → 409; new form allows a new registration; token from another browser is stale | As expected, no duplicates | Pass (Phase 4) |
 | L-40 | Confirmation lifetime: available at 30:00, expired at 30:01, session cleared, future save time rejected, lifetime configurable, resubmission after expiry saves nothing | As expected | Pass (Phase 4) |
 | L-41 | Non-ASCII CSRF or submission token | 400 / 409, not 500 | Pass (Phase 4 fix) |
 
-Latest run (2026-12-03): information app 25 passed, registration app 133 passed, repository
+Phase 4 run (2026-12-03): information app 25 passed, registration app 133 passed, repository
 tests 33 passed (17 integration, 16 tooling), Ruff lint and format clean, design-system
 files in sync, pip-audit clean. The new messages were also checked visually in Chrome.
 The development database was unchanged by all test runs (SHA-256 compared before and after).
+
+## Phase 5 preparation (local): Azure SQL readiness, duplicates, readiness, packaging
+
+| ID | Test | Expected result | Status |
+|---|---|---|---|
+| L-42 | Submission key: SHA-256 of the token stored (not the token); same key twice → original reference, one row; different keys → separate registrations | As expected | Pass |
+| L-43 | 8 threads save one form at the same moment (SQLite file) | 1 row, 1 reference for all, no errors | Pass |
+| L-44 | Copy of a form carrying the pre-save session cookie (in flight during the first save) | 303, "already submitted" notice, original reference, 1 row | Pass |
+| L-45 | NOT NULL violation (IntegrityError without a matching key) is not treated as a duplicate; dropped table raises; failed save rolls back and the same form succeeds afterwards | 503 / error, never success; 0 then 1 row | Pass |
+| L-46 | `/health/ready`: 200 `ready`; 503 `unavailable` when the database cannot be opened; no path, driver or error text in body or log; pooled connections returned (success and failure); writes nothing; `/health` unaffected by the database | As expected | Pass |
+| L-47 | Confirmation page while the database fails | Generic 503 page; type logged only | Pass |
+| L-48 | Azure SQL URL: Driver 18, `Encrypt=yes`, `TrustServerCertificate=no`, `ActiveDirectoryMsi`, no credentials; unexpected server/database names (incl. injected `;TrustServerCertificate=yes`) rejected | As expected | Pass |
+| L-49 | Production app with Azure SQL settings, stand-in pyodbc module: driver receives the managed-identity connection string; failed sign-in → readiness 503 logged with SQLSTATE only; no connection or DDL at startup; query timeout and pool recycle set | As expected | Pass |
+| L-50 | Startup refuses: incomplete or conflicting database settings; on App Service: SQLite, missing or `http://` link settings (both apps) | Non-zero exit / RuntimeError | Pass |
+| L-51 | Outdated local table (no `submission_key`) | Startup stops with migration instructions; file unchanged | Pass |
+| L-52 | `azure-sql-schema.sql` matches the model (both UNIQUE constraints, no grants); `azure-sql-app-user.sql` grants only `SELECT, INSERT` on `dbo.registrations`; `sqlite-schema.sql` creates a working table that rejects a duplicate key | As expected | Pass |
+| I-14 | `/health/ready` under gunicorn: 200 with the schema-applied database; information app has no such route (404) | As expected | Pass |
+| I-15 | Unreachable database under gunicorn: `/health` 200, `/health/ready` 503, log has type only | As expected | Pass |
+| I-16 | `WEBSITE_SITE_NAME` set: registration app refuses SQLite; information app refuses a missing registration URL | Non-zero exit, message in log | Pass |
+| T-03 | `package_app.py --zip`: `wit-information.zip` / `wit-registration.zip`, files at the root, verified against the package, reproducible SHA-256, nested or altered archives detected; only the registration archive lists SQLAlchemy and pyodbc | As expected | Pass |
+| T-04 | `migrate_sqlite_submission_key.py` on temporary databases: rows and ids kept, legacy keys unique, schema equals the current script, backup exact, dry run and second run change nothing, failures rolled back, no personal data printed, `--db` required | As expected | Pass |
+| R-01 | Latest local run (2026-12-04) | Information 27, registration 180, tooling 33, integration 21 passed (261); Ruff clean; design sync; pip-audit clean | Pass |
+| M-01 | Migration of a **temporary copy** of the development database (3 synthetic rows) | 3 rows migrated, backup written, second run no-op; original file's SHA-256 and modification time unchanged | Pass (manual) |
+| M-02 | Migration of the **development database** itself (authorized, 2026-12-04) | Backup first; 3 records preserved; UNIQUE `submission_key`; integrity ok; second run no-op; app starts | Pass (manual): SHA-256 `71664f7d…4d36` → `ddf8bd97…b381`, unchanged by the second run, by app startup and by the full test run |
+| R-02 | Final local run before commit (2026-12-04) | Same checks as R-01, plus secret scan and package rebuild | Pass: 27 + 180 + 33 + 21 = 261; Ruff, format, design sync, pip-audit (3 files) clean; secret scan clean; rebuilt ZIPs byte-identical |
+| P-03 | Each ZIP extracted into a fresh virtual environment with only its `requirements.txt`, started with the Azure startup command | `/health` 200 (and `/health/ready` 200 for registration) | Pass (manual, 2026-12-04): information app without SQLAlchemy/pyodbc installed; with `WEBSITE_SITE_NAME` and no link setting it refuses to start; registration with Azure SQL settings on the Mac stops at startup with a clear `ImportError` (no unixODBC), never falling back to SQLite |
 
 ## Browser checks: informational website (Phase 2, 2026-12-03)
 
@@ -160,12 +186,17 @@ Not available on the test machine: Firefox (not installed) and Safari automation
 
 | ID | Test | Expected result | Status |
 |---|---|---|---|
+| A-00 | ODBC Driver 18 and unixODBC present in the App Service Python image; `pyodbc.drivers()` lists the driver (deployment guide step 5.10) | Driver listed | Pending |
 | A-01 | Informational site reachable over HTTPS | Page loads; HTTP redirects to HTTPS | Pending |
 | A-01b | Informational site's registration links point to the Azure registration app | `REGISTRATION_APP_URL` app setting applied | Pending |
 | A-02 | Registration submitted from Azure web app | Success page with reference | Pending |
 | A-03 | Record queried in Azure SQL | Row present with matching reference | Pending |
 | A-04 | Web app connects through managed identity | No SQL password in app settings | Pending |
 | A-05 | SQL not publicly open | Connection from unapproved client denied | Pending |
+| A-05b | `/health/ready` on Azure | 200 `ready` | Pending |
+| A-05c | Duplicate submissions on Azure SQL (Back + resubmit, double-click) | One row per form | Pending |
+| A-05d | Restart persistence (`az webapp restart`) | Rows kept; new registration works | Pending |
+| A-05e | App identity permissions | `SELECT, INSERT` on `dbo.registrations` only | Pending |
 | A-06 | `it.instructor01` deploys Windows Server 2019 from template | Deployment succeeds | Pending |
 | A-07 | `it.instructor01` deploys Ubuntu 22.04 LTS from template | Deployment succeeds | Pending |
 | A-08 | Unapproved image deployment | Denied by Azure Policy | Pending |

@@ -4,7 +4,8 @@ Routes
   GET  /              registration form
   POST /register      validate, save, then redirect (Post/Redirect/Get)
   GET  /confirmation  confirmation for the registration made in this browser session
-  GET  /health        health check for App Service
+  GET  /health        liveness: the app process answers (no database access)
+  GET  /health/ready  readiness: the database accepts a connection (SELECT 1)
 """
 
 import os
@@ -25,9 +26,13 @@ LAST_REFERENCE_KEY = "last_registration_reference"
 LAST_SAVED_AT_KEY = "last_registration_saved_at"
 DUPLICATE_NOTICE_KEY = "duplicate_submission_notice"
 MIN_PRODUCTION_SECRET_LENGTH = 32
+LOCAL_INFORMATION_APP_URL = "http://127.0.0.1:5050"
 
 SAVE_FAILED_MESSAGE = (
     "We could not save your registration. Nothing was submitted. Please try again in a moment."
+)
+UNAVAILABLE_MESSAGE = (
+    "The registration service is temporarily unavailable. Please try again in a moment."
 )
 STALE_FORM_MESSAGE = (
     "This form was already submitted or is out of date, so it was not saved again. "
@@ -38,6 +43,45 @@ STALE_FORM_MESSAGE = (
 def current_time() -> int:
     """Seconds since the epoch (a function so tests can move the clock)."""
     return int(time.time())
+
+
+def configure_database(app: Flask, config_name: str) -> None:
+    """Resolve the database URL. Production never falls back to a local database."""
+    url = app.config.get("DATABASE_URL")
+    server = app.config.get("AZURE_SQL_SERVER")
+    name = app.config.get("AZURE_SQL_DATABASE")
+    if server or name:
+        if url:
+            raise RuntimeError(
+                "Set either AZURE_SQL_SERVER and AZURE_SQL_DATABASE, or DATABASE_URL, not both."
+            )
+        if not (server and name):
+            raise RuntimeError("AZURE_SQL_SERVER and AZURE_SQL_DATABASE must both be set.")
+        url = database.azure_sql_url(server, name)
+    elif not url:
+        if config_name == "production":
+            raise RuntimeError(
+                "No database configured: set AZURE_SQL_SERVER and AZURE_SQL_DATABASE "
+                "(or DATABASE_URL) in production."
+            )
+        Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+        url = f"sqlite:///{Path(app.instance_path) / 'registrations.db'}"
+    if database.running_on_app_service() and database.is_sqlite(url):
+        # A SQLite file inside App Service storage would "work" but is not the
+        # registration database: refuse it rather than store data in the wrong place.
+        raise RuntimeError("SQLite is not supported on Azure App Service: configure Azure SQL.")
+    app.config["DATABASE_URL"] = url
+
+
+def configure_information_url(app: Flask) -> None:
+    url = app.config.get("INFORMATION_APP_URL")
+    if database.running_on_app_service():
+        # On Azure the links must point at the real website, never at a local default.
+        if not (url or "").startswith("https://"):
+            raise RuntimeError("INFORMATION_APP_URL must be set to an https:// URL on Azure.")
+    if url is None:
+        url = LOCAL_INFORMATION_APP_URL
+    app.config["INFORMATION_APP_URL"] = security.validate_public_url(url, "INFORMATION_APP_URL")
 
 
 def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
@@ -53,14 +97,8 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
         raise RuntimeError(
             f"SECRET_KEY must be at least {MIN_PRODUCTION_SECRET_LENGTH} characters in production."
         )
-    if not app.config.get("DATABASE_URL"):
-        if config_name == "production":
-            raise RuntimeError("DATABASE_URL must be set in production.")
-        Path(app.instance_path).mkdir(parents=True, exist_ok=True)
-        app.config["DATABASE_URL"] = f"sqlite:///{Path(app.instance_path) / 'registrations.db'}"
-    app.config["INFORMATION_APP_URL"] = security.validate_public_url(
-        app.config["INFORMATION_APP_URL"], "INFORMATION_APP_URL"
-    )
+    configure_database(app, config_name)
+    configure_information_url(app)
 
     database.init_app(app)
     app.before_request(security.protect_from_csrf)
@@ -130,20 +168,29 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
         if not result.is_valid:
             return render_form(result, status=400)  # token stays valid for the correction
         try:
-            reference = create_registration(database.get_session_factory(), result.values)
+            saved = create_registration(
+                database.get_session_factory(), result.values, security.submission_key()
+            )
         except (SQLAlchemyError, RegistrationSaveError) as exc:
-            # Log the failure type only: never the submitted personal data.
-            # The token is not consumed, so the same form can be sent again.
-            app.logger.error("Registration could not be saved (%s).", type(exc).__name__)
+            # Log the failure type only: never the submitted personal data or the
+            # database connection details. The token is not consumed, so the same
+            # form can be sent again.
+            app.logger.error("Registration could not be saved (%s).", database.describe_error(exc))
             return render_form(result, status=503, alert=SAVE_FAILED_MESSAGE)
 
-        # Committed: only now is the submission token used up.
+        # Committed (by this request or by a copy of the same form): only now is
+        # the submission token used up.
         security.consume_submission_token()
         # Post/Redirect/Get: the reference travels in the signed session cookie,
         # never in the URL, and refreshing the confirmation page re-sends a GET.
-        session[LAST_REFERENCE_KEY] = reference
+        # A copy of an already saved form gets the original reference: only this
+        # browser session holds the token whose hash identifies that record.
+        session[LAST_REFERENCE_KEY] = saved.reference
         session[LAST_SAVED_AT_KEY] = current_time()
-        session.pop(DUPLICATE_NOTICE_KEY, None)
+        if saved.created:
+            session.pop(DUPLICATE_NOTICE_KEY, None)
+        else:
+            session[DUPLICATE_NOTICE_KEY] = True
         return redirect(url_for("confirmation"), code=303)
 
     @app.get("/register")
@@ -170,7 +217,20 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
 
     @app.get("/health")
     def health():
+        # Liveness only: used as the App Service Health Check path, so a database
+        # outage does not make App Service replace healthy app instances.
         return {"status": "ok"}
+
+    @app.get("/health/ready")
+    def ready():
+        # Basic database connectivity (SELECT 1). It does not prove that the schema
+        # is correct or that a registration can be saved. Nothing is written.
+        try:
+            database.check_connection()
+        except SQLAlchemyError as exc:
+            app.logger.warning("Readiness check failed (%s).", database.describe_error(exc))
+            return {"status": "unavailable"}, 503
+        return {"status": "ready"}
 
     def error_page(status: int, title: str, message: str):
         return render_template("error.html", status=status, title=title, message=message), status
@@ -197,6 +257,13 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
     @app.errorhandler(413)
     def too_large(_error):
         return error_page(413, "Submission too large", "Please check your details and try again.")
+
+    @app.errorhandler(SQLAlchemyError)
+    def database_unavailable(error):
+        # For example the confirmation page while the database is unreachable.
+        # Only the error type is logged: never connection details or SQL parameters.
+        app.logger.error("Database error (%s).", database.describe_error(error))
+        return error_page(503, "Service temporarily unavailable", UNAVAILABLE_MESSAGE)
 
     @app.errorhandler(500)
     def server_error(_error):

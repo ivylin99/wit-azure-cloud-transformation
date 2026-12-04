@@ -10,8 +10,14 @@ consumed only after a registration has been committed, so a re-submitted copy of
 a form that was already saved (Back button, refresh of the POST, a second click)
 is recognised instead of creating a duplicate. Validation errors and database
 failures leave it unused, so the form can be corrected and sent again.
+
+The session check alone cannot stop copies of one form that are in flight at the
+same moment: each carries the same, still unused token. A hash of the token is
+therefore also stored with the registration as its submission key, and the
+database's UNIQUE constraint on that key accepts only the first copy.
 """
 
+import hashlib
 import hmac
 import secrets
 from urllib.parse import urlparse
@@ -80,6 +86,18 @@ def check_submission_token(submitted: str) -> str:
     if tokens_match(session.get(SUBMITTED_SESSION_KEY), submitted):
         return ALREADY_SUBMITTED
     return STALE
+
+
+def submission_key() -> str:
+    """Database key for the current form: SHA-256 (hex) of its one-time token.
+
+    Only the hash is stored, never the token itself. Call it after
+    check_submission_token() returned FRESH, so the session holds the token.
+    """
+    token = session.get(SUBMISSION_SESSION_KEY)
+    if not token:
+        raise RuntimeError("No submission token in this session.")
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def consume_submission_token() -> None:

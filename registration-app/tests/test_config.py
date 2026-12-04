@@ -150,3 +150,26 @@ def test_invalid_information_url_is_rejected(bad_url, tmp_path):
             "testing",
             {"INFORMATION_APP_URL": bad_url, "DATABASE_URL": f"sqlite:///{tmp_path / 't.db'}"},
         )
+
+
+def test_outdated_local_table_fails_early_with_instructions(tmp_path):
+    # A development database from before submission_key: stop at startup with a
+    # clear instruction instead of failing on the first registration. Read-only.
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE registrations (id INTEGER PRIMARY KEY, reference TEXT)")
+    connection.close()
+    before = path.read_bytes()
+    with pytest.raises(RuntimeError, match="migrate_sqlite_submission_key"):
+        create_app("development", {"DATABASE_URL": f"sqlite:///{path}"})
+    assert path.read_bytes() == before
+
+
+def test_migrated_local_database_works(tmp_path):
+    path = tmp_path / "current.db"
+    create_app("development", {"DATABASE_URL": f"sqlite:///{path}"})
+    # A second start on the same file passes the schema check.
+    app = create_app("development", {"DATABASE_URL": f"sqlite:///{path}"})
+    assert app.test_client().get("/health/ready").status_code == 200

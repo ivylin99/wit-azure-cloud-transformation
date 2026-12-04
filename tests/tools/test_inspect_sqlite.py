@@ -18,11 +18,12 @@ def database(tmp_path) -> Path:
     with sqlite3.connect(path) as connection:
         connection.executescript(SCHEMA)
         connection.executemany(
-            "INSERT INTO registrations (reference, first_name, last_name, email, campus, school,"
-            " program, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO registrations (reference, submission_key, first_name, last_name, email,"
+            " campus, school, program, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 (
                     "WIT-AAAAAAA2",
+                    "a" * 64,
                     "Robin",
                     "Sample",
                     "robin.sample@example.com",
@@ -33,6 +34,7 @@ def database(tmp_path) -> Path:
                 ),
                 (
                     "WIT-BBBBBBB3",
+                    "b" * 64,
                     "Kai",
                     "Example",
                     "kai.example@example.com",

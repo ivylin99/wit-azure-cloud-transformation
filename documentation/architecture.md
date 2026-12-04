@@ -1,8 +1,26 @@
 # Architecture
 
-> **Status:** both websites run locally (Phases 2 and 3) and under gunicorn with CI prepared
-> (Phase 4, complete), with SQLite for registrations. All Azure components below are
-> **proposed** and have not been deployed.
+> **Status:** both websites run locally (Phases 2 and 3) and under gunicorn with CI verified
+> on GitHub (Phase 4, complete), with SQLite for registrations. Azure SQL support and the
+> deployment packages are prepared and tested locally (Phase 5 preparation). All Azure
+> components below are **planned** and have not been created or deployed.
+
+## Data paths
+
+```
+Local development and automated tests (implemented)
+  Flask ─► SQLAlchemy ─► SQLite file (registration-app/instance/, or a temporary file per test)
+
+Azure (planned; ODBC driver presence and connectivity not yet verified)
+  Browser ─HTTPS─► App Service front end (TLS ends here)
+          ─HTTP─► gunicorn ─► Flask ─► SQLAlchemy (mssql+pyodbc) ─► pyodbc
+          ─► Microsoft ODBC Driver 18 ─TLS, managed identity─► Azure SQL Database
+
+Informational website: Browser ─HTTPS─► App Service ─► gunicorn ─► Flask (no database)
+```
+
+The same model and services code runs in both paths; only the configuration differs
+(`DATABASE_URL` for SQLite, `AZURE_SQL_SERVER` + `AZURE_SQL_DATABASE` for Azure SQL).
 
 ## Context
 
@@ -63,7 +81,7 @@ information-app/
 │   ├── css/style.css       Page-specific styles (mobile-first)
 │   ├── js/main.js      Mobile menu toggle and active-section highlighting
 │   └── images/favicon.svg
-└── tests/            Pytest suite (24 tests)
+└── tests/            Pytest suite (27 tests)
 ```
 
 **Separation of concerns:** content lives in `content.py`, routing and configuration in
@@ -90,14 +108,14 @@ registration-app/
 ├── config.py     Development / testing / production settings from environment variables
 ├── content.py    Allow-listed campuses, schools and programs (frozen dataclasses)
 ├── forms.py      Server-side validation and normalization of the form
-├── security.py   CSRF token, security headers, URL validation
-├── database.py   Engine and session factory set-up; creates tables
+├── security.py   CSRF and one-time submission tokens, security headers, URL validation
+├── database.py   Engine and sessions; Azure SQL URL (managed identity); readiness check
 ├── models.py     SQLAlchemy model: Registration
 ├── services.py   Reference generation, save with retry, lookup
 ├── conftest.py   Forces APP_ENV=testing before tests import the app
 ├── templates/    base, index (form), success (confirmation), error, macros, partials
 ├── static/       tokens.css + components.css (synced), style.css, main.js, favicon
-└── tests/        Pytest suite (133 tests)
+└── tests/        Pytest suite (180 tests)
 ```
 
 ### Registration workflow
@@ -109,8 +127,12 @@ POST /register   CSRF check → submission-token check → validate → save in 
                  ├─ stale token   → 409, values shown with a new token, nothing saved
                  ├─ invalid       → 400, errors and values shown (token stays valid)
                  ├─ save failed   → 503, generic message, nothing stored (token stays valid)
+                 ├─ same submission key already stored (a simultaneous copy of this form)
+                 │                → 303 to the original confirmation, nothing saved
                  └─ saved         → token used up; reference + save time in the session → 303
 GET /confirmation  Shows that one record for 30 minutes after saving, then redirects to /
+GET /health        Liveness (no database)
+GET /health/ready  SELECT 1: 200 ready / 503 unavailable
 ```
 
 `GET /register` redirects to the form. `/confirmation` without a reference in the
@@ -123,6 +145,7 @@ or reference supplied in the URL.
 |---|---|---|
 | `id` | integer | Primary key |
 | `reference` | string(20) | `WIT-` + 8 characters, **unique** |
+| `submission_key` | string(64), ASCII | SHA-256 of the form's one-time token, **unique**: one row per form |
 | `first_name`, `last_name` | string(100) | Normalized (NFC, single spaces) |
 | `email` | string(254) | Domain lowercased |
 | `campus`, `school` | string(50) | Allow-listed codes |
@@ -131,17 +154,23 @@ or reference supplied in the URL.
 
 The same model is used for SQLite now and Azure SQL later (`database/azure-sql-schema.sql`).
 Text columns use SQLAlchemy `Unicode`, which compiles to `NVARCHAR` on SQL Server. Locally
-the app creates the table on first start; in production it never runs DDL and the schema
-is applied by script.
+the app creates the table on first start (and stops with migration instructions if an
+existing local table is older than the model); in production it never runs DDL and the
+schema is applied by script.
 
-**Portability notes for Phases 5 and 8** (not yet verified on a live Azure SQL database):
+**Portability notes for Phases 5 and 6** (not yet verified on a live Azure SQL database):
 
 - SQLite returns `created_at` without a time zone (values are UTC); Azure SQL stores
   `DATETIMEOFFSET`. Code that compares timestamps should treat naive values as UTC.
 - SQLite does not enforce `VARCHAR` lengths; Azure SQL does. Server-side validation already
   limits every field to its column length.
-- The `DATABASE_URL` for `pyodbc` must URL-encode the ODBC connection string, and token
-  authentication for the managed identity must be tested on App Service.
+- The app builds the Azure SQL connection itself (`database.azure_sql_url`), so no
+  hand-encoded `odbc_connect` URL is needed. Managed-identity sign-in
+  (`Authentication=ActiveDirectoryMsi`) and the ODBC driver's presence must be verified on
+  App Service.
+- A UNIQUE violation is an `IntegrityError` on both databases. After one, the app looks up
+  the submission key to tell a duplicate form from a reference collision; any other error
+  is never treated as success.
 - String comparison in Azure SQL follows the database collation (case-insensitive by
   default), unlike SQLite; references are upper-case, so lookups are unaffected.
 
@@ -159,7 +188,7 @@ is applied by script.
 | Test database isolation | Each test gets its own temporary SQLite file (`tmp_path`); the module-level app uses in-memory SQLite. Tests never touch `instance/registrations.db` |
 | Progressive enhancement | Without JavaScript the program list shows all programs grouped by school, and the browser's native validation still applies |
 
-## Build, test and deployment flow (Phase 4)
+## Build, test and deployment flow (Phases 4 and 5)
 
 ```
  developer ──push / PR──► GitHub Actions CI (ubuntu-latest, Python 3.13, read-only token)
@@ -170,8 +199,10 @@ is applied by script.
                                              → HTTP workflow + production-config checks
                           (no deployment step; no Azure credentials)
 
- Phase 8 (planned): package_app.py --zip → one zip per Web App → manual zip deploy
-                    → App Service runs `gunicorn ... app:app`, settings from app settings
+ Phases 5–6 (planned, manual): package_app.py --zip → build/wit-information.zip,
+                    build/wit-registration.zip → az webapp deploy (ZIP) → Oryx installs
+                    requirements.txt → App Service runs `gunicorn ... app:app` with the
+                    application settings as environment variables
 ```
 
 Each Web App's deployment root is the contents of its own app folder (`app.py` and
@@ -193,8 +224,11 @@ design are in [ci-deployment-readiness.md](ci-deployment-readiness.md).
 | No email, admin dashboard or authentication | Out of scope for this phase; the UI never claims an email was sent |
 | Debug mode forced off in both app factories | `FLASK_DEBUG=1` would otherwise enable debug mode under gunicorn; `flask run` still honours it locally |
 | Integration tests with real gunicorn processes and the standard library | Tests the production server path without adding a browser framework |
-| `/health` stays dependency-free (liveness) | A database outage should not make App Service restart healthy instances; a separate readiness check is planned with Azure SQL |
-| Managed identity for SQL | No database password in code or app settings |
+| `/health` stays dependency-free (liveness); `/health/ready` checks the database | A database outage should not make App Service replace healthy instances; readiness is checked by hand |
+| Duplicate protection in the session **and** the database | The session token handles Back/refresh; the UNIQUE `submission_key` also stops simultaneous copies, on SQLite and Azure SQL alike |
+| Azure SQL connection built from two settings | No hand-written connection string to get wrong; encryption, certificate validation and managed identity cannot be switched off by configuration |
+| Built-in Python runtime, ZIP deploy, no container | Simplest hosting; depends on the image providing ODBC Driver 18 (to verify; alternatives need approval) |
+| Managed identity for SQL, least-privilege user | No database password anywhere; the app identity can only SELECT and INSERT on `dbo.registrations` |
 | Microsoft-derived ARM templates and Template Specs | Repeatable, versioned instructor self-service deployments |
 | Azure Policy for allowed images | Enforces the two approved operating systems for instructors |
 

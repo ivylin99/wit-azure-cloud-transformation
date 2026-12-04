@@ -3,6 +3,9 @@
 Flask>=3.1,<4
 SQLAlchemy>=2.0,<3
 gunicorn>=23,<28
-# Azure SQL connectivity: added in Phase 5. Needs the Microsoft ODBC Driver 18
-# for SQL Server, which the App Service Linux Python image includes.
-# pyodbc>=5.2
+# Azure SQL Database driver for SQLAlchemy (mssql+pyodbc). Installed everywhere,
+# but imported only when Azure SQL is configured, so local SQLite development and
+# the tests do not need it to load. At run time it needs the unixODBC library and
+# Microsoft ODBC Driver 18 for SQL Server from the host system: their presence in
+# App Service must be verified there (see documentation/deployment-guide.md).
+pyodbc>=5.2,<6

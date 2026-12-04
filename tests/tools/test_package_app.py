@@ -38,12 +38,63 @@ def test_verify_reports_forbidden_and_stale_files(tmp_path):
     assert "missing required file: requirements.txt" in problems
 
 
-def test_zip_has_app_files_at_its_root(tmp_path):
-    package = package_app.build("information-app", tmp_path)
-    with zipfile.ZipFile(package_app.write_zip(package)) as bundle:
+@pytest.mark.parametrize(
+    ("app", "archive_name"),
+    [("information-app", "wit-information.zip"), ("registration-app", "wit-registration.zip")],
+)
+def test_zip_has_app_files_at_its_root(tmp_path, app, archive_name):
+    package = package_app.build(app, tmp_path)
+    archive = package_app.write_zip(app, package, tmp_path)
+    assert archive == tmp_path / archive_name
+    assert package_app.verify_zip(app, archive, package) == []
+    with zipfile.ZipFile(archive) as bundle:
         names = bundle.namelist()
     assert "app.py" in names and "requirements.txt" in names
-    assert not any(name.startswith("information-app/") for name in names)
+    assert "templates/base.html" in names and "static/css/tokens.css" in names
+    assert not any(name.startswith(f"{app}/") for name in names)
+    assert not any(name.startswith(("tests/", "instance/", ".venv/")) for name in names)
+
+
+def test_registration_zip_lists_pyodbc_and_information_zip_does_not(tmp_path):
+    for app, expected in (("registration-app", True), ("information-app", False)):
+        package = package_app.build(app, tmp_path)
+        with zipfile.ZipFile(package_app.write_zip(app, package, tmp_path)) as bundle:
+            requirements = bundle.read("requirements.txt").decode().lower()
+        assert ("pyodbc" in requirements) is expected, app
+        assert ("sqlalchemy" in requirements) is expected, app
+
+
+def test_zip_is_reproducible(tmp_path):
+    first = package_app.write_zip(
+        "registration-app", package_app.build("registration-app", tmp_path / "a"), tmp_path / "a"
+    )
+    second = package_app.write_zip(
+        "registration-app", package_app.build("registration-app", tmp_path / "b"), tmp_path / "b"
+    )
+    assert package_app.sha256(first) == package_app.sha256(second)
+
+
+def test_verify_zip_reports_a_nested_or_altered_archive(tmp_path):
+    package = package_app.build("information-app", tmp_path)
+    archive = tmp_path / "wit-information.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for path in sorted(package.rglob("*")):
+            if path.is_file():
+                bundle.write(path, f"information-app/{path.relative_to(package).as_posix()}")
+        bundle.writestr("information-app/.env", "SECRET_KEY=not-a-real-secret")
+    problems = "\n".join(package_app.verify_zip("information-app", archive, package))
+    assert "missing required file: app.py" in problems
+    assert "parent folder" in problems
+    assert "must not be deployed: information-app/.env" in problems
+    assert "differ from the package folder" in problems
+
+
+def test_cli_writes_verified_zips_with_hashes(tmp_path, capsys):
+    assert package_app.main(["--output", str(tmp_path), "--zip"]) == 0
+    output = capsys.readouterr().out
+    assert output.count("sha256: ") == 2
+    assert (tmp_path / "wit-information.zip").is_file()
+    assert (tmp_path / "wit-registration.zip").is_file()
 
 
 def test_cli_builds_both_apps(tmp_path, capsys):

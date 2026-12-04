@@ -13,7 +13,7 @@ ignore = []
 # Local modules of each independently deployed app, the scripts and the test helpers
 known-first-party = [
   "app", "config", "content", "database", "forms", "models", "security", "services",
-  "harness", "inspect_sqlite", "package_app", "support",
+  "harness", "inspect_sqlite", "migrate_sqlite_submission_key", "package_app", "support",
 ]
 
 [tool.ruff.lint.per-file-ignores]

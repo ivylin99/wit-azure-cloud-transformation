@@ -42,7 +42,7 @@ def production_env(tmp_path, **overrides):
     [
         ({"SECRET_KEY": None}, "SECRET_KEY must be set"),
         ({"SECRET_KEY": "short-secret"}, "SECRET_KEY must be at least 32 characters"),
-        ({"DATABASE_URL": None}, "DATABASE_URL must be set in production"),
+        ({"DATABASE_URL": None}, "No database configured"),
         ({"INFORMATION_APP_URL": "javascript:alert(1)"}, "INFORMATION_APP_URL must be"),
     ],
     ids=["missing-secret", "short-secret", "missing-database", "unsafe-url"],
@@ -97,6 +97,39 @@ def test_flask_debug_variable_is_ignored_under_gunicorn(packages, tmp_path):
         assert response.status == 404
         assert "Werkzeug Debugger" not in response.body
         assert "Page not found" in response.body
+
+
+def test_readiness_reports_an_unreachable_database(packages, tmp_path):
+    # The app starts (liveness 200) but the database cannot be opened: readiness 503,
+    # with no details in the response and only the error type in the log.
+    missing = tmp_path / "no-such-folder" / "registrations.db"
+    env = production_env(tmp_path, DATABASE_URL=f"sqlite:///{missing}")
+    with running(packages["registration-app"], env, tmp_path / "gunicorn.log") as server:
+        client = HttpClient(server.url)
+        assert client.get("/health").status == 200
+        ready = client.get("/health/ready")
+        assert ready.status == 503
+        assert ready.body.strip() == '{"status":"unavailable"}'
+        assert "Readiness check failed (OperationalError)." in server.log
+        assert str(missing) not in server.log and str(missing) not in ready.body
+
+
+def test_sqlite_is_refused_when_running_on_app_service(packages, tmp_path):
+    # WEBSITE_SITE_NAME is set by App Service: there the app must use Azure SQL.
+    env = production_env(
+        tmp_path, WEBSITE_SITE_NAME="app-example", INFORMATION_APP_URL="https://info.example.test"
+    )
+    server = start_gunicorn(packages["registration-app"], port(), env, tmp_path / "gunicorn.log")
+    assert wait_for_exit(server) != 0
+    assert "SQLite is not supported on Azure App Service" in server.log
+    assert not list(packages["registration-app"].rglob("*.db"))
+
+
+def test_information_app_requires_https_registration_url_on_app_service(packages, tmp_path):
+    env = gunicorn_env(WEBSITE_SITE_NAME="app-example", REGISTRATION_APP_URL=None)
+    server = start_gunicorn(packages["information-app"], port(), env, tmp_path / "gunicorn.log")
+    assert wait_for_exit(server) != 0
+    assert "REGISTRATION_APP_URL must be set to an https:// URL on Azure" in server.log
 
 
 @pytest.mark.parametrize("app", ["information-app", "registration-app"])

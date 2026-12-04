@@ -6,7 +6,7 @@ from sqlalchemy.exc import OperationalError
 
 import app as app_module
 import database
-from services import RegistrationSaveError, create_registration
+from services import RegistrationSaveError, SaveResult, create_registration
 
 
 def test_valid_registration_is_saved_to_sqlite(submit, registrations):
@@ -127,9 +127,11 @@ def test_duplicate_reference_is_retried(app, registrations):
     }
     with app.app_context():
         factory = database.get_session_factory()
-        assert create_registration(factory, values, lambda: next(references)) == "WIT-AAAAAAAA"
-        # Second call: the first reference collides (UNIQUE constraint), then succeeds.
-        assert create_registration(factory, values, lambda: next(references)) == "WIT-BBBBBBBB"
+        first = create_registration(factory, values, "a" * 64, lambda: next(references))
+        assert first == SaveResult("WIT-AAAAAAAA", created=True)
+        # A different form: the first reference collides (UNIQUE constraint), then succeeds.
+        second = create_registration(factory, values, "b" * 64, lambda: next(references))
+        assert second == SaveResult("WIT-BBBBBBBB", created=True)
     assert [r.reference for r in registrations.all()] == ["WIT-AAAAAAAA", "WIT-BBBBBBBB"]
 
 
@@ -144,9 +146,9 @@ def test_gives_up_when_no_unique_reference_available(app, registrations):
     }
     with app.app_context():
         factory = database.get_session_factory()
-        create_registration(factory, values, lambda: "WIT-SAMESAME")
+        create_registration(factory, values, "a" * 64, lambda: "WIT-SAMESAME")
         with pytest.raises(RegistrationSaveError):
-            create_registration(factory, values, lambda: "WIT-SAMESAME")
+            create_registration(factory, values, "b" * 64, lambda: "WIT-SAMESAME")
     assert registrations.count() == 1
 
 

@@ -197,25 +197,26 @@ def test_errors_are_generic(stack):
 def test_concurrent_identical_submissions(stack):
     """Several copies of one form sent at the same moment by the same browser.
 
-    The one-time token lives in the browser's signed session cookie, so requests
-    that are already in flight together all carry the same unused token. This test
-    records that limitation (each request may save one record) and checks that
-    every request still ends safely: no server errors, and every confirmation the
-    browser can see belongs to a stored record. Sequential re-submissions are
-    blocked (see test_full_registration_workflow).
+    All copies carry the same session cookie with the same unused one-time token,
+    so the session check alone would let each of them through. The UNIQUE
+    submission key in the database accepts only the first: exactly one record is
+    stored and every copy is answered with a redirect to the same confirmation.
+    The two gunicorn workers process the copies in separate processes.
     """
     database = stack["database"]
     client = HttpClient(stack["registration"].url)
     tokens = form_tokens(client.get("/").body)
     before = registration_count(database)
-    copies = 4
+    copies = 6
     barrier = threading.Barrier(copies)
-    statuses = []
+    results = []
 
     def send():
         sender = HttpClient(client.base_url, dict(client.cookies))
         barrier.wait(timeout=10)
-        statuses.append(sender.post("/register", {**SYNTHETIC, **tokens}).status)
+        response = sender.post("/register", {**SYNTHETIC, **tokens})
+        confirmation = sender.get("/confirmation")
+        results.append((response.status, REFERENCE.search(confirmation.body).group(0)))
 
     threads = [threading.Thread(target=send) for _ in range(copies)]
     for thread in threads:
@@ -223,7 +224,20 @@ def test_concurrent_identical_submissions(stack):
     for thread in threads:
         thread.join(timeout=30)
 
-    assert len(statuses) == copies
-    assert set(statuses) <= {303, 409}
-    created = registration_count(database) - before
-    assert 1 <= created <= copies
+    assert len(results) == copies
+    assert {status for status, _ in results} == {303}
+    references = {reference for _, reference in results}
+    assert len(references) == 1
+    assert registration_count(database) == before + 1
+    [reference] = references
+    assert query(database, "SELECT COUNT(*) FROM registrations WHERE reference = ?", (reference,))
+    assert "Traceback" not in stack["registration"].log
+
+
+def test_readiness_endpoint_under_gunicorn(stack):
+    response = HttpClient(stack["registration"].url).get("/health/ready")
+    assert response.status == 200
+    assert response.header("Content-Type") == "application/json"
+    assert response.body.strip() == '{"status":"ready"}'
+    # The informational website has no database and no readiness endpoint.
+    assert HttpClient(stack["info"].url).get("/health/ready").status == 404

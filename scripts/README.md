@@ -13,12 +13,15 @@ python scripts/sync_design_tokens.py --check  # fail if any copy is out of date 
 
 ## `package_app.py` (in use)
 
-Builds the deployment package of each app (runtime files only) and verifies it: required
-files present, design-system copies identical, no tests, databases, `instance/`, `.env`
-files, keys or caches.
+Builds the deployment package of each app (runtime files only) and, with `--zip`, the
+archive that is deployed to App Service: `build/wit-information.zip` and
+`build/wit-registration.zip`, with the app's files at the archive root. Verifies both:
+required files present, design-system copies identical, no tests, databases, `instance/`,
+`.env` files, keys, logs, backups or caches, and the archive identical to the package
+folder. Archives are reproducible; the SHA-256 of each is printed.
 
 ```bash
-python scripts/package_app.py --output build                     # both apps (build/ is git-ignored)
+python scripts/package_app.py --output build --zip               # both apps (build/ is git-ignored)
 python scripts/package_app.py registration-app --output build --zip
 ```
 
@@ -34,7 +37,24 @@ python scripts/inspect_sqlite.py --recent 5
 python scripts/inspect_sqlite.py --db path/to/other.db
 ```
 
-Both scripts use only the Python standard library and are tested in `tests/tools/`.
+## `migrate_sqlite_submission_key.py` (local SQLite only)
+
+Adds the `submission_key` column (database-level duplicate protection) to a development
+database created before the Phase 5 preparation. It rebuilds the table in one transaction,
+gives existing rows unique `legacy-<reference>` keys and keeps every other value.
+
+```bash
+python scripts/migrate_sqlite_submission_key.py --db registration-app/instance/registrations.db --dry-run
+python scripts/migrate_sqlite_submission_key.py --db registration-app/instance/registrations.db
+```
+
+`--db` is required. A backup (`<file>.backup-<UTC time>`, git-ignored) is written first;
+row counts and values are compared before the commit; a second run changes nothing; only
+counts and file names are printed. Alternative: stop the app, move the old file aside and
+let the app create a new, empty database on its next start. The Azure SQL database is
+created new from `database/azure-sql-schema.sql`; nothing is migrated there.
+
+All four scripts use only the Python standard library and are tested in `tests/tools/`.
 
 ## Azure CLI helpers (planned)
 
