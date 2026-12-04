@@ -139,12 +139,18 @@ INFO_APP=app-wit-information-ll26
 TAGS="Project=WIT Department=AcademicServices Environment=Demo CostCenter=ACADEMIC"
 ```
 
-1. **Subscription, credit, region and permissions.**
-   `az login`, then `az account show --query "{name:name, state:state}" -o table`. In the
-   portal, check the remaining Azure for Students credit (Education hub or Cost Management)
-   and that your role on the subscription is Owner or Contributor. Student subscriptions
-   can restrict regions with Azure Policy: `az policy assignment list -o table`. Confirm
-   that Canada Central is allowed. Do not paste subscription or tenant IDs into the
+1. **Subscription, budget, region and permissions.**
+   The demonstration uses the personal **Pay-As-You-Go** subscription (academic
+   demonstration only; the proposed WIT production subscription architecture is
+   unchanged). `az login`, then
+   `az account show --query "{name:name, state:state}" -o table` and confirm that it is the
+   Pay-As-You-Go subscription (`az account set --subscription "<name>"` if not). Check that
+   your role on the subscription is Owner or Contributor and whether any Azure Policy
+   restricts regions: `az policy assignment list -o table`; Canada Central must be allowed.
+   Pay-As-You-Go has **no credit or spending limit**: before creating any resource, create a
+   **budget with email alerts** in the portal (Cost Management → Budgets, scope: the
+   subscription), as described in [cost-management.md](cost-management.md). A budget only
+   alerts; it does not stop charges. Do not paste subscription or tenant IDs into the
    repository or into screenshots.
 2. **Pricing and runtime.** `az webapp list-runtimes --os linux --runtime python -o table`
    must list Python 3.13. Price the plan in the
@@ -235,8 +241,11 @@ SQL_DB=sqldb-wit-registration
    ```
 
    Database: the cheapest option to price first is the **Azure SQL Database free offer**
-   (serverless, monthly free limits, one per subscription). Confirm that the offer and the
-   backup options are available on the subscription before choosing it:
+   (serverless, monthly free limits, limited number of free databases per subscription).
+   Confirm in the portal that the Pay-As-You-Go subscription is still eligible and that the
+   backup options are available before choosing it. Keep the exhaustion behaviour at
+   **AutoPause**: on Pay-As-You-Go, the alternative ("continue using the database for
+   additional charges") bills the payment method:
 
    ```bash
    az sql db create --resource-group $RG --server $SQL_SERVER --name $SQL_DB \
@@ -395,7 +404,8 @@ decision:
 
 ## 9. Cleanup
 
-The App Service Plan is what costs money on paid tiers. It is billed while it exists, even
+On the Pay-As-You-Go subscription, anything left running is charged to the payment method
+on file. The App Service Plan is what costs money on paid tiers. It is billed while it exists, even
 when its web apps are stopped. After evidence is captured, delete or scale down the plan,
 delete the database (or rely on the free offer's auto-pause), stop and deallocate VMs, and
 check for leftover disks, public IPs and NICs. Deleting the resource group removes
@@ -404,3 +414,6 @@ everything in it:
 ```bash
 az group delete --name $RG    # asks for confirmation; irreversible
 ```
+
+Afterwards, check Cost Management for remaining charges over the next days; keep the budget
+and its alerts until no further charges appear.

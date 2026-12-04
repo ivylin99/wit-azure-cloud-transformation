@@ -149,6 +149,11 @@ Registration website on Azure: **Azure App Service → gunicorn → Flask → SQ
 pyodbc → Microsoft ODBC Driver 18 → Azure SQL Database**. The informational website has
 no database connection.
 
+This is the proposed WIT production subscription architecture. The academic demonstration
+deploys the same design to the author's personal Azure Pay-As-You-Go subscription, which
+is used for the demonstration only and does not replace or change the proposed production
+architecture.
+
 ```mermaid
 flowchart LR
     users([Students and visitors])
@@ -335,7 +340,7 @@ database (3 synthetic test records) was backed up, then migrated with this scrip
 | Check | Result |
 |---|---|
 | SHA-256 before | `71664f7d97702e9f8de60c6aac4c677486d19e4d51a370b617123060773b4d36` (3 records, `integrity_check` ok) |
-| Backups (git-ignored, in `instance/`) | Explicit copy `registrations.db.pre-migration-backup-20261204T061824Z` and the script's own `registrations.db.backup-20261204T061832Z`; both 3 records, `integrity_check` ok |
+| Temporary backups | Two were made before migrating: an explicit pre-migration copy and the script's own backup (both 3 records, `integrity_check` ok, git-ignored, never committed). After the migrated database was re-verified (3 records, unique keys, `integrity_check` ok, rows identical to the backup), **both backups were deleted on 2026-12-04** |
 | SHA-256 after | `ddf8bd976cbf88efdc01cac678a5f45d1cd4a5555b62469822369d16eabdb381` |
 | Records | 3, identical to the backup in every original column; each gets a `legacy-<reference>` key |
 | Schema | `submission_key VARCHAR(64) NOT NULL` with a UNIQUE index (and UNIQUE `reference`); `integrity_check` ok |
@@ -550,6 +555,11 @@ upload; GitHub Actions stays CI only.
 ### Remaining Azure-side verification (not yet done)
 
 Local release preparation is complete; none of the following has been done or verified:
+
+- **Subscription:** the demonstration is deployed to the author's personal Azure
+  **Pay-As-You-Go** subscription (academic demonstration only). The proposed WIT production
+  subscription architecture is unchanged and is not what this subscription represents. It has no credit or spending limit, so a Cost Management budget with alerts
+  is created before any resource, and free tiers are preferred wherever eligible
 
 - **Proposed SKUs, to verify before provisioning:** App Service Plan **F1 (Free, Linux)**
   if available and compatible with the subscription and both apps; **B1** only if F1 is
