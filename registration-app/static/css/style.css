@@ -1,48 +1,8 @@
-/* =========================================================
-   WIT design system: shared tokens and base styles
-   Keep this block identical in information-app and
-   registration-app (see documentation/design-guidelines.md).
-   ========================================================= */
-:root {
-  /* Colour */
-  --color-navy-900: #0b1f3a;   /* primary: header, headings */
-  --color-navy-700: #16335c;
-  --color-teal-600: #0f8a8a;   /* accent: links, focus */
-  --color-blue-600: #2563eb;   /* primary action */
-  --color-blue-700: #1d4ed8;
-  --color-bg: #ffffff;
-  --color-surface: #f5f7fa;
-  --color-border: #d9e0ea;
-  --color-text: #1b2533;
-  --color-text-muted: #5b6878;
-  --color-success: #15803d;
-  --color-error: #b91c1c;
-  --color-warning: #b45309;
-
-  /* Typography */
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  --text-2xl: 2.5rem;
-
-  /* Spacing (4px scale) */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-12: 3rem;
-
-  /* Shape and depth */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --shadow-card: 0 1px 2px rgb(11 31 58 / 6%), 0 4px 12px rgb(11 31 58 / 6%);
-  --container-max: 1120px;
-  --transition: 150ms ease-out;
-}
+/* =====================================================================
+   WIT Student Registration: styles
+   Requires tokens.css (loaded first). Phase 1 placeholder styles; the
+   full component styles (form fields, status messages) arrive in Phase 3.
+   ===================================================================== */
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -50,32 +10,36 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: 1.6;
+  line-height: var(--leading-normal);
   color: var(--color-text);
   background: var(--color-bg);
 }
 
-h1, h2, h3 { color: var(--color-navy-900); line-height: 1.2; }
+h1, h2, h3 { color: var(--color-heading); line-height: var(--leading-tight); }
 
-a { color: var(--color-teal-600); }
+a { color: var(--color-link); }
 
-:focus-visible { outline: 3px solid var(--color-teal-600); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 
 .skip-link {
   position: absolute;
-  left: -999px;
+  left: var(--space-2);
+  top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-white);
+  transform: translateY(-200%);
 }
-.skip-link:focus { left: var(--space-4); top: var(--space-4); background: #fff; padding: var(--space-2); }
+.skip-link:focus { transform: none; }
 
 .site-header {
   background: var(--color-navy-900);
-  color: #fff;
-  padding: var(--space-4) var(--space-6);
+  color: var(--color-white);
+  padding: var(--space-4) var(--gutter);
 }
-.brand { font-weight: 700; letter-spacing: 0.02em; }
+.brand { font-weight: var(--weight-bold); letter-spacing: 0.02em; }
 
 .site-footer {
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-width) solid var(--color-border);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   padding: var(--space-6);
@@ -86,17 +50,17 @@ a { color: var(--color-teal-600); }
   display: inline-block;
   padding: var(--space-3) var(--space-6);
   border-radius: var(--radius-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   text-decoration: none;
-  transition: background var(--transition);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
-.btn-primary { background: var(--color-blue-600); color: #fff; }
-.btn-primary:hover { background: var(--color-blue-700); }
+.btn-primary { background: var(--color-primary); color: var(--color-white); }
+.btn-primary:hover { background: var(--color-primary-hover); }
 
 .placeholder {
-  max-width: var(--container-max);
+  max-width: var(--width-content);
   margin: var(--space-12) auto;
-  padding: 0 var(--space-6);
+  padding: 0 var(--gutter);
 }
 
 @media (prefers-reduced-motion: reduce) {

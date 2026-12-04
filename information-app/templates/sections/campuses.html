@@ -1,0 +1,19 @@
+{% from "macros/ui.html" import icon, section_header %}
+<section class="section section--alt" id="campuses" aria-labelledby="campuses-title">
+  <div class="container">
+    {{ section_header("Campuses", "Three campuses across Alberta", "Study at the main campus in Calgary or at a branch campus in Edmonton or Lethbridge.", id="campuses-title") }}
+    <ul class="card-grid card-grid--3" role="list">
+      {% for campus in campuses %}
+      <li class="card campus-card" id="campus-{{ campus.slug }}">
+        <div class="card__top">
+          <span class="card__icon">{{ icon("map-pin") }}</span>
+          <span class="tag{% if campus.role == 'Main campus' %} tag--primary{% endif %}">{{ campus.role }}</span>
+        </div>
+        <h3 class="card__title">{{ campus.name }}</h3>
+        <p class="card__text">{{ campus.description }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="section-note">Campus addresses and facility details are not listed on this demonstration site.</p>
+  </div>
+</section>

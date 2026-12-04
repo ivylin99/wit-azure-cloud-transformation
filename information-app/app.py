@@ -1,23 +1,65 @@
 """WIT Informational Website.
 
-Phase 1 skeleton: application factory and a placeholder home page only.
-Page sections are implemented in a later phase.
+A single-page informational site with section navigation. Content is defined
+in content.py; presentation lives in templates/ and static/.
 """
 
 import os
+from urllib.parse import urlparse
 
 from flask import Flask, render_template
 
+import content
 
-def create_app() -> Flask:
+DEFAULT_REGISTRATION_APP_URL = "http://127.0.0.1:5001"
+
+# Everything is served from this app's own origin: no inline scripts,
+# external fonts or third-party assets are used.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+def validate_registration_url(url: str) -> str:
+    """Accept only absolute http(s) URLs, so a bad setting cannot inject javascript: links."""
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError(f"REGISTRATION_APP_URL must be an absolute http(s) URL, got {url!r}")
+    return url.rstrip("/")
+
+
+def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config["REGISTRATION_APP_URL"] = os.environ.get(
-        "REGISTRATION_APP_URL", "http://127.0.0.1:5001"
+        "REGISTRATION_APP_URL", DEFAULT_REGISTRATION_APP_URL
     )
+    if test_config:
+        app.config.update(test_config)
+    app.config["REGISTRATION_APP_URL"] = validate_registration_url(
+        app.config["REGISTRATION_APP_URL"]
+    )
+
+    @app.context_processor
+    def inject_site_globals():
+        return {
+            "institution_name": content.INSTITUTION_NAME,
+            "institution_short": content.INSTITUTION_SHORT,
+            "nav_items": content.NAV_ITEMS,
+            "registration_url": app.config["REGISTRATION_APP_URL"],
+        }
+
+    @app.after_request
+    def set_security_headers(response):
+        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        return response
 
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", campuses=content.CAMPUSES, schools=content.SCHOOLS)
 
     @app.get("/health")
     def health():
@@ -30,4 +72,4 @@ def create_app() -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")
+    app.run(port=5050, debug=os.environ.get("FLASK_DEBUG") == "1")

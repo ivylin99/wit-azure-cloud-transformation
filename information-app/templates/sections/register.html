@@ -1,0 +1,19 @@
+{% from "macros/ui.html" import button %}
+<section class="section section--tight" id="register" aria-labelledby="register-title">
+  <div class="container">
+    <div class="cta-panel">
+      <div class="cta-panel__content">
+        <p class="eyebrow eyebrow--on-dark">Student registration</p>
+        <h2 class="cta-panel__title" id="register-title">Ready to register at {{ institution_short }}?</h2>
+        <p class="cta-panel__text">
+          Registration is handled by the separate {{ institution_short }} Student Registration application.
+          Choose your campus, school and program, then receive a registration reference.
+        </p>
+      </div>
+      <div class="cta-panel__actions">
+        {{ button("Go to registration", registration_url, "on-dark", "arrow-right", "lg") }}
+        <p class="cta-panel__note">Opens the {{ institution_short }} Student Registration application.</p>
+      </div>
+    </div>
+  </div>
+</section>
