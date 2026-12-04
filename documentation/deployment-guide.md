@@ -32,8 +32,19 @@ requirements files, then run `flask --app app run --port 5050` in `information-a
    `INFORMATION_APP_URL` = the informational app's `https://` address; informational app
    `REGISTRATION_APP_URL` = the registration app's `https://` address (no hostnames are
    hard-coded in the code)
-8. Deploy each app independently (zip deploy); startup command `gunicorn app:app`
-9. Run Azure tests A-01 to A-05 in `testing-checklist.md`
+8. Build the packages with `python scripts/package_app.py --output build --zip` and deploy
+   each zip to its own Web App (zip deploy with build automation, so App Service installs
+   `requirements.txt`). Deployment root = the contents of the app folder. Startup commands:
+   - informational: `gunicorn --bind=0.0.0.0:8000 --timeout 600 app:app`
+   - registration: `gunicorn --bind=0.0.0.0:8000 --timeout 600 --workers 2 app:app`
+
+   (Port and worker count to be confirmed on the chosen plan; local ports 5050/5001 do not
+   apply on Azure.) Never set `FLASK_DEBUG`.
+9. Enable "HTTPS Only" and add HSTS; configure the App Service health check path
+10. Run Azure tests A-01 to A-05 in `testing-checklist.md`
+
+Configuration matrix and readiness details:
+[ci-deployment-readiness.md](ci-deployment-readiness.md).
 
 ## 4. Instructor templates (planned outline)
 

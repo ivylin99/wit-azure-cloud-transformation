@@ -31,6 +31,9 @@ def validate_registration_url(url: str) -> str:
 
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
+    # Flask turns debug mode on when FLASK_DEBUG=1 is set, even under gunicorn.
+    # Force it off; `flask run` re-applies FLASK_DEBUG for local development only.
+    app.config["DEBUG"] = False
     app.config["REGISTRATION_APP_URL"] = os.environ.get(
         "REGISTRATION_APP_URL", DEFAULT_REGISTRATION_APP_URL
     )

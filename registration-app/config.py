@@ -8,6 +8,7 @@ set as an App Service application setting (Phases 5 and 8).
 
 import os
 import secrets
+from datetime import timedelta
 
 
 class BaseConfig:
@@ -16,6 +17,9 @@ class BaseConfig:
     DATABASE_URL = os.environ.get("DATABASE_URL")
     INFORMATION_APP_URL = os.environ.get("INFORMATION_APP_URL", "http://127.0.0.1:5050")
     TESTING = False
+    # Flask turns debug mode on when FLASK_DEBUG=1 is set, even under gunicorn.
+    # Force it off; `flask run` re-applies FLASK_DEBUG for local development only.
+    DEBUG = False
     CSRF_ENABLED = True
     # Create missing tables at startup (local SQLite convenience only).
     AUTO_CREATE_TABLES = True
@@ -28,6 +32,9 @@ class BaseConfig:
 
     # Reject unexpectedly large form posts (the form is a few hundred bytes).
     MAX_CONTENT_LENGTH = 16 * 1024
+
+    # How long the confirmation page stays available to the submitting browser.
+    CONFIRMATION_LIFETIME = timedelta(minutes=30)
 
 
 class DevelopmentConfig(BaseConfig):

@@ -1,23 +1,10 @@
-import re
-
 import pytest
 from sqlalchemy import func, select
 
 import database
 from app import create_app
 from models import Registration
-
-CSRF_INPUT = re.compile(r'name="csrf_token" value="([^"]+)"')
-
-VALID_FORM = {
-    "first_name": "Avery",
-    "last_name": "Testcase",
-    "email": "avery.testcase@example.com",
-    "campus": "calgary",
-    "school": "it",
-    "program": "cloud-computing",
-    "confirm": "yes",
-}
+from support import CSRF_INPUT, VALID_FORM, form_tokens
 
 
 @pytest.fixture
@@ -46,13 +33,26 @@ def csrf_token(client):
 
 @pytest.fixture
 def submit(client, csrf_token):
-    """POST the registration form; keyword arguments override VALID_FORM fields."""
+    """Load the form and POST it; keyword arguments override VALID_FORM or token fields.
+
+    Each call loads a fresh form first, like a user starting a new registration.
+    Use `resubmit` to send exactly the same form data again.
+    """
+    last = {}
 
     def _submit(follow_redirects=False, **overrides):
-        data = {**VALID_FORM, "csrf_token": csrf_token, **overrides}
+        data = {**VALID_FORM, **form_tokens(client), **overrides}
         data = {key: value for key, value in data.items() if value is not None}
+        last.clear()
+        last.update(data)
         return client.post("/register", data=data, follow_redirects=follow_redirects)
 
+    def _resubmit(follow_redirects=False, **overrides):
+        data = {**last, **overrides}
+        return client.post("/register", data=data, follow_redirects=follow_redirects)
+
+    _submit.resubmit = _resubmit
+    _submit.last = last
     return _submit
 
 

@@ -9,6 +9,8 @@ env/
 .ruff_cache/
 .coverage
 htmlcov/
+# Deployment packages built by scripts/package_app.py
+build/
 
 # ---------- Secrets and local configuration ----------
 .env

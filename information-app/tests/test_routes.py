@@ -1,3 +1,6 @@
+from app import create_app
+
+
 def test_home_page_returns_200(client):
     response = client.get("/")
     assert response.status_code == 200
@@ -30,3 +33,10 @@ def test_security_headers(client):
     assert headers["X-Content-Type-Options"] == "nosniff"
     assert headers["X-Frame-Options"] == "DENY"
     assert headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_flask_debug_variable_does_not_enable_debug_mode(monkeypatch):
+    # Regression: Flask reads FLASK_DEBUG when the app is created, so a stray
+    # FLASK_DEBUG=1 app setting would have enabled debug mode under gunicorn.
+    monkeypatch.setenv("FLASK_DEBUG", "1")
+    assert create_app().debug is False

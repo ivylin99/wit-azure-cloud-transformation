@@ -1,7 +1,8 @@
 # Architecture
 
-> **Status:** both websites run locally (Phase 2 and Phase 3), with SQLite for registrations. All Azure components below
-> are **proposed** and have not been deployed.
+> **Status:** both websites run locally (Phases 2 and 3) and under gunicorn with CI prepared
+> (Phase 4, complete), with SQLite for registrations. All Azure components below are
+> **proposed** and have not been deployed.
 
 ## Context
 
@@ -96,18 +97,20 @@ registration-app/
 ├── conftest.py   Forces APP_ENV=testing before tests import the app
 ├── templates/    base, index (form), success (confirmation), error, macros, partials
 ├── static/       tokens.css + components.css (synced), style.css, main.js, favicon
-└── tests/        Pytest suite (111 tests)
+└── tests/        Pytest suite (133 tests)
 ```
 
 ### Registration workflow
 
 ```
-GET /            Form (CSRF token stored in the signed session cookie)
-POST /register   CSRF check → validate → save in one transaction
-                 ├─ invalid      → 400, form re-shown with errors and the entered values
-                 ├─ save failed  → 503, generic message, nothing stored
-                 └─ saved        → reference kept in the session → 303 redirect
-GET /confirmation  Reads the reference from the session and shows that one record
+GET /            Form (CSRF token and one-time submission token in the signed session cookie)
+POST /register   CSRF check → submission-token check → validate → save in one transaction
+                 ├─ already saved → 303 to the original confirmation, nothing saved
+                 ├─ stale token   → 409, values shown with a new token, nothing saved
+                 ├─ invalid       → 400, errors and values shown (token stays valid)
+                 ├─ save failed   → 503, generic message, nothing stored (token stays valid)
+                 └─ saved         → token used up; reference + save time in the session → 303
+GET /confirmation  Shows that one record for 30 minutes after saving, then redirects to /
 ```
 
 `GET /register` redirects to the form. `/confirmation` without a reference in the
@@ -156,6 +159,25 @@ is applied by script.
 | Test database isolation | Each test gets its own temporary SQLite file (`tmp_path`); the module-level app uses in-memory SQLite. Tests never touch `instance/registrations.db` |
 | Progressive enhancement | Without JavaScript the program list shows all programs grouped by school, and the browser's native validation still applies |
 
+## Build, test and deployment flow (Phase 4)
+
+```
+ developer ──push / PR──► GitHub Actions CI (ubuntu-latest, Python 3.13, read-only token)
+                            ├─ quality:      ruff check · ruff format --check · design sync
+                            ├─ unit-tests:   information-app │ registration-app (separately)
+                            ├─ dependency-audit: pip-audit --strict (3 requirement files)
+                            └─ integration:  package_app.py → gunicorn from each package
+                                             → HTTP workflow + production-config checks
+                          (no deployment step; no Azure credentials)
+
+ Phase 8 (planned): package_app.py --zip → one zip per Web App → manual zip deploy
+                    → App Service runs `gunicorn ... app:app`, settings from app settings
+```
+
+Each Web App's deployment root is the contents of its own app folder (`app.py` and
+`requirements.txt` at the top). Details, the configuration matrix and the health-check
+design are in [ci-deployment-readiness.md](ci-deployment-readiness.md).
+
 ## Design decisions
 
 | Decision | Rationale |
@@ -169,6 +191,9 @@ is applied by script.
 | CSRF built on Flask's signed session, no extra library | Small, testable implementation; avoids a new dependency |
 | Reference in the session, PRG redirect | No personal data in URLs; refresh-safe confirmation |
 | No email, admin dashboard or authentication | Out of scope for this phase; the UI never claims an email was sent |
+| Debug mode forced off in both app factories | `FLASK_DEBUG=1` would otherwise enable debug mode under gunicorn; `flask run` still honours it locally |
+| Integration tests with real gunicorn processes and the standard library | Tests the production server path without adding a browser framework |
+| `/health` stays dependency-free (liveness) | A database outage should not make App Service restart healthy instances; a separate readiness check is planned with Azure SQL |
 | Managed identity for SQL | No database password in code or app settings |
 | Microsoft-derived ARM templates and Template Specs | Repeatable, versioned instructor self-service deployments |
 | Azure Policy for allowed images | Enforces the two approved operating systems for instructors |
