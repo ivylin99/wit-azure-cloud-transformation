@@ -488,6 +488,12 @@ command: `/health`, pages, static files and, for registration, `/health/ready` a
 
 These are locally verified packages, **not** Azure-verified deployments.
 
+**GitHub Actions, Phase 5 (2026-12-04 UTC, pull request #4):** all five jobs passed on
+GitHub-hosted Ubuntu runners with Python 3.13.18: information 27, registration 180, tooling
+33 and gunicorn integration 21 passed; Ruff, format and design sync clean; pip-audit found no
+known vulnerabilities in the three requirements files. The archives built by CI have the
+same SHA-256 as the local ones above ([run 47280868859](../../actions/runs/47280868859)).
+
 **Phase 4 results (2026-12-03):** information app 25 passed; registration app 133 passed;
 repository tests 33 passed (17 gunicorn integration, 16 tooling).
 
