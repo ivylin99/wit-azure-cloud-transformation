@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** the informational website runs locally (Phase 2). All Azure components below
+> **Status:** both websites run locally (Phase 2 and Phase 3), with SQLite for registrations. All Azure components below
 > are **proposed** and have not been deployed.
 
 ## Context
@@ -57,8 +57,9 @@ information-app/
 │   ├── partials/footer.html  Footer navigation and disclaimer
 │   └── sections/             hero, about, campuses, schools, register
 ├── static/
-│   ├── css/tokens.css  Synced copy of design-system/tokens.css
-│   ├── css/style.css   Base, layout and component styles (mobile-first)
+│   ├── css/tokens.css      Synced copy of design-system/tokens.css
+│   ├── css/components.css  Synced copy of design-system/components.css
+│   ├── css/style.css       Page-specific styles (mobile-first)
 │   ├── js/main.js      Mobile menu toggle and active-section highlighting
 │   └── images/favicon.svg
 └── tests/            Pytest suite (24 tests)
@@ -80,6 +81,81 @@ text needs no template change.
 | `IntersectionObserver` | A browser API that reports when a section crosses the middle of the viewport, used to set `aria-current` on the matching navigation link |
 | CSS subgrid | School cards share their parent grid's row tracks, so titles, descriptions and dividers line up across cards |
 
+## Registration website structure (implemented, Phase 3)
+
+```
+registration-app/
+├── app.py        Application factory, routes, error handlers, context processor
+├── config.py     Development / testing / production settings from environment variables
+├── content.py    Allow-listed campuses, schools and programs (frozen dataclasses)
+├── forms.py      Server-side validation and normalization of the form
+├── security.py   CSRF token, security headers, URL validation
+├── database.py   Engine and session factory set-up; creates tables
+├── models.py     SQLAlchemy model: Registration
+├── services.py   Reference generation, save with retry, lookup
+├── conftest.py   Forces APP_ENV=testing before tests import the app
+├── templates/    base, index (form), success (confirmation), error, macros, partials
+├── static/       tokens.css + components.css (synced), style.css, main.js, favicon
+└── tests/        Pytest suite (111 tests)
+```
+
+### Registration workflow
+
+```
+GET /            Form (CSRF token stored in the signed session cookie)
+POST /register   CSRF check → validate → save in one transaction
+                 ├─ invalid      → 400, form re-shown with errors and the entered values
+                 ├─ save failed  → 503, generic message, nothing stored
+                 └─ saved        → reference kept in the session → 303 redirect
+GET /confirmation  Reads the reference from the session and shows that one record
+```
+
+`GET /register` redirects to the form. `/confirmation` without a reference in the
+session redirects to the form. There is no route that looks up a registration by an id
+or reference supplied in the URL.
+
+### Data model
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | integer | Primary key |
+| `reference` | string(20) | `WIT-` + 8 characters, **unique** |
+| `first_name`, `last_name` | string(100) | Normalized (NFC, single spaces) |
+| `email` | string(254) | Domain lowercased |
+| `campus`, `school` | string(50) | Allow-listed codes |
+| `program` | string(100) | Allow-listed code, must belong to the school |
+| `created_at` | datetime | UTC, set by the app |
+
+The same model is used for SQLite now and Azure SQL later (`database/azure-sql-schema.sql`).
+Text columns use SQLAlchemy `Unicode`, which compiles to `NVARCHAR` on SQL Server. Locally
+the app creates the table on first start; in production it never runs DDL and the schema
+is applied by script.
+
+**Portability notes for Phases 5 and 8** (not yet verified on a live Azure SQL database):
+
+- SQLite returns `created_at` without a time zone (values are UTC); Azure SQL stores
+  `DATETIMEOFFSET`. Code that compares timestamps should treat naive values as UTC.
+- SQLite does not enforce `VARCHAR` lengths; Azure SQL does. Server-side validation already
+  limits every field to its column length.
+- The `DATABASE_URL` for `pyodbc` must URL-encode the ODBC connection string, and token
+  authentication for the managed identity must be tested on App Service.
+- String comparison in Azure SQL follows the database collation (case-insensitive by
+  default), unlike SQLite; references are upper-case, so lookups are unaffected.
+
+### Concepts introduced in Phase 3
+
+| Concept | How it is used |
+|---|---|
+| Frontend vs backend validation | `main.js` gives instant feedback with the same messages, but only `forms.py` decides. A request sent without the browser (for example with `curl`) is still fully validated |
+| Allow-list validation | Campus, school and program must be one of the known codes, and the program must belong to the chosen school |
+| CSRF (cross-site request forgery) | Another site could make a visitor's browser post the form. Each session gets a random token, embedded as a hidden field and compared in constant time on every POST; a missing or wrong token gives 400 |
+| Transaction, commit and rollback | A transaction groups database changes so they all happen or none do. `session_factory.begin()` commits when the block ends and rolls back on any error, so a failed save leaves no partial row |
+| Unique constraint | The database rejects a second row with the same `reference`. The app catches that error and retries with a new reference (up to 5 attempts) |
+| Post/Redirect/Get (PRG) | After a successful POST the server answers with a 303 redirect to `/confirmation`. Refreshing the confirmation page repeats a harmless GET instead of re-submitting the form |
+| Session-bound confirmation | The reference is kept in the signed session cookie, not the URL, so personal data never appears in links, history or logs |
+| Test database isolation | Each test gets its own temporary SQLite file (`tmp_path`); the module-level app uses in-memory SQLite. Tests never touch `instance/registrations.db` |
+| Progressive enhancement | Without JavaScript the program list shows all programs grouped by school, and the browser's native validation still applies |
+
 ## Design decisions
 
 | Decision | Rationale |
@@ -88,8 +164,11 @@ text needs no template change.
 | Single-page informational site with section anchors | Meets the navigation requirement without extra routes or templates to maintain |
 | Registration URL from configuration, validated | Works locally and on Azure with no code change; rejects `javascript:` and relative URLs |
 | Strict CSP (`'self'` only, no inline scripts or styles) | Limits the impact of any injected markup; possible because all assets are local |
-| Tokens copied per app, with a sync script | Shared design without a runtime dependency between deployment folders |
+| Tokens and shared components copied per app, with a sync script | Shared design without a runtime dependency between deployment folders |
 | SQLite locally, Azure SQL in the cloud | Fast local development at no cost; same SQLAlchemy models in both |
+| CSRF built on Flask's signed session, no extra library | Small, testable implementation; avoids a new dependency |
+| Reference in the session, PRG redirect | No personal data in URLs; refresh-safe confirmation |
+| No email, admin dashboard or authentication | Out of scope for this phase; the UI never claims an email was sent |
 | Managed identity for SQL | No database password in code or app settings |
 | Microsoft-derived ARM templates and Template Specs | Repeatable, versioned instructor self-service deployments |
 | Azure Policy for allowed images | Enforces the two approved operating systems for instructors |

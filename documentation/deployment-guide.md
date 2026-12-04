@@ -1,27 +1,15 @@
 # Deployment Guide
 
-> **Status:** outline. Steps will be completed and verified in later phases.
+> **Status:** local development is verified; the Azure steps are an outline, completed and
+> verified in Phases 7 and 8.
 > Do not run any Azure step until SKUs and costs are approved.
 
 ## 1. Local development
 
-```bash
-cd WIT-Cloud-Project
-python3.13 -m venv .venv
-source .venv/bin/activate
-pip install -r information-app/requirements.txt -r registration-app/requirements.txt -r requirements-dev.txt
-cp .env.example .env          # edit local values
-
-# Run each app in its own terminal
-(cd information-app && flask --app app run --port 5050)   # 5000 is used by macOS AirPlay
-(cd registration-app && flask --app app run --port 5001)
-
-# Tests (run per app: both apps have a module named `app`)
-(cd information-app && pytest)
-(cd registration-app && pytest)
-ruff check . && ruff format --check .
-python scripts/sync_design_tokens.py --check
-```
+Setup, environment variables, startup and test commands are in the
+[README](../README.md#getting-started). In short: create `.venv`, install the three
+requirements files, then run `flask --app app run --port 5050` in `information-app/` and
+`flask --app app run --port 5001` in `registration-app/`, each in its own terminal.
 
 ## 2. Azure prerequisites (planned)
 
@@ -36,9 +24,14 @@ python scripts/sync_design_tokens.py --check
 3. Create both web apps (Python runtime), HTTPS only, minimum TLS 1.2
 4. Enable a system-assigned managed identity on the registration app
 5. Create the SQL server with Microsoft Entra authentication, then the database
-6. Restrict SQL network access; grant the app identity `db_datareader`/`db_datawriter`
-7. Configure app settings: registration app `APP_ENV`, `SECRET_KEY`, `DATABASE_URL`;
-   informational app `REGISTRATION_APP_URL` = the registration app's `https://` address
+6. Restrict SQL network access; apply `database/azure-sql-schema.sql` as the Entra admin
+   (the app does not create tables in production); grant the app identity
+   `db_datareader`/`db_datawriter`
+7. Configure app settings: registration app `APP_ENV=production` (required: without it the
+   app runs in development mode), `SECRET_KEY` (at least 32 random characters), `DATABASE_URL`,
+   `INFORMATION_APP_URL` = the informational app's `https://` address; informational app
+   `REGISTRATION_APP_URL` = the registration app's `https://` address (no hostnames are
+   hard-coded in the code)
 8. Deploy each app independently (zip deploy); startup command `gunicorn app:app`
 9. Run Azure tests A-01 to A-05 in `testing-checklist.md`
 
