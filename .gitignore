@@ -1,0 +1,51 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------- Secrets and local configuration ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+id_rsa*
+id_ed25519*
+*.publishsettings
+*.azureauth
+.azure/
+# Local ARM parameter files may contain admin usernames, SSH keys or IPs
+*.parameters.local.json
+*.local.json
+
+# ---------- Local databases (may contain registration data) ----------
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# ---------- Course and team material (never publish) ----------
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.xlsx
+documentation/private/
+evidence/raw/
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,3 @@
+# Local development and CI tooling only (not deployed to Azure)
+pytest>=8
+ruff>=0.8
