@@ -149,8 +149,8 @@ jobs:
           -r registration-app/requirements.txt
           -r requirements-dev.txt
 
-      - name: Build and verify deployment packages
-        run: python scripts/package_app.py --output "${{ runner.temp }}/packages"
+      - name: Build and verify deployment packages and ZIP archives
+        run: python scripts/package_app.py --output "${{ runner.temp }}/packages" --zip
 
       - name: Tooling tests (packaging and SQLite inspection scripts)
         run: python -m pytest tests/tools

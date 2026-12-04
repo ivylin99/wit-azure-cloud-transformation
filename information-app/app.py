@@ -29,16 +29,26 @@ def validate_registration_url(url: str) -> str:
     return url.rstrip("/")
 
 
+def running_on_app_service() -> bool:
+    """True inside Azure App Service, which sets WEBSITE_SITE_NAME for every app."""
+    return bool(os.environ.get("WEBSITE_SITE_NAME"))
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
     # Flask turns debug mode on when FLASK_DEBUG=1 is set, even under gunicorn.
     # Force it off; `flask run` re-applies FLASK_DEBUG for local development only.
     app.config["DEBUG"] = False
-    app.config["REGISTRATION_APP_URL"] = os.environ.get(
-        "REGISTRATION_APP_URL", DEFAULT_REGISTRATION_APP_URL
-    )
+    app.config["REGISTRATION_APP_URL"] = os.environ.get("REGISTRATION_APP_URL")
     if test_config:
         app.config.update(test_config)
+    if running_on_app_service():
+        # On Azure the links must never fall back to the local default.
+        url = app.config["REGISTRATION_APP_URL"] or ""
+        if not url.startswith("https://"):
+            raise RuntimeError("REGISTRATION_APP_URL must be set to an https:// URL on Azure.")
+    if app.config["REGISTRATION_APP_URL"] is None:
+        app.config["REGISTRATION_APP_URL"] = DEFAULT_REGISTRATION_APP_URL
     app.config["REGISTRATION_APP_URL"] = validate_registration_url(
         app.config["REGISTRATION_APP_URL"]
     )

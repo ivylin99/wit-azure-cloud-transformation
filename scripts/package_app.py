@@ -1,22 +1,28 @@
 """Build and verify the deployment package of each web app.
 
 Each Azure Web App receives only its own folder. This script copies the files an
-app needs at runtime into an output folder (optionally also a .zip), then checks
-the result:
+app needs at runtime into an output folder and, with --zip, writes the ZIP archive
+that is deployed to App Service (build/wit-information.zip, build/wit-registration.zip),
+then checks the result:
 
   - required files are present (app.py, requirements.txt, templates, static assets)
   - the shared design-system files are identical to design-system/
   - nothing that must not be deployed slipped in (tests, local databases,
     instance/, environment files, keys, caches, virtual environments)
 
-    python scripts/package_app.py --output build                 # both apps
+    python scripts/package_app.py --output build --zip           # both apps
     python scripts/package_app.py registration-app --output build --zip
+
+The archives are reproducible: entries are sorted and carry a fixed timestamp, so the
+same source files always give the same SHA-256 hash. The app's files sit at the root
+of the archive (no parent folder), as App Service expects.
 
 Only the standard library is used. Nothing is uploaded anywhere.
 """
 
 import argparse
 import fnmatch
+import hashlib
 import shutil
 import sys
 import zipfile
@@ -25,6 +31,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APPS = ("information-app", "registration-app")
 DESIGN_FILES = ("tokens.css", "components.css")
+ZIP_NAMES = {"information-app": "wit-information.zip", "registration-app": "wit-registration.zip"}
+# Fixed entry time and permissions make the archive reproducible.
+ZIP_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
+ZIP_FILE_MODE = 0o644
 
 # What a deployment package contains: top-level Python modules, the dependency
 # list, templates and static assets. Everything else is left out.
@@ -45,6 +55,9 @@ FORBIDDEN_PATTERNS = (
     "*.key",
     "*.pfx",
     "*.pyc",
+    "*.log",
+    "*.zip",
+    "*.backup-*",
     "__pycache__/*",
     ".venv/*",
     ".git/*",
@@ -90,16 +103,15 @@ def build(app: str, output: Path) -> Path:
     return destination
 
 
-def verify(app: str, package: Path) -> list[str]:
-    """Return a list of problems with a built package (empty when it is valid)."""
+def check_files(files: dict[str, bytes]) -> list[str]:
+    """Problems with a set of package files, given as {relative path: content}."""
     problems = []
-    files = {path.relative_to(package).as_posix() for path in package.rglob("*") if path.is_file()}
     for required in REQUIRED_FILES:
         if required not in files:
             problems.append(f"missing required file: {required}")
     for name in DESIGN_FILES:
-        copy = package / "static" / "css" / name
-        if copy.is_file() and copy.read_bytes() != (ROOT / "design-system" / name).read_bytes():
+        copy = files.get(f"static/css/{name}")
+        if copy is not None and copy != (ROOT / "design-system" / name).read_bytes():
             problems.append(f"static/css/{name} differs from design-system/{name}")
     for path in sorted(files):
         name = path.rsplit("/", 1)[-1]
@@ -108,15 +120,48 @@ def verify(app: str, package: Path) -> list[str]:
     return problems
 
 
-def write_zip(package: Path) -> Path:
-    archive = package.with_suffix(".zip")
+def package_contents(package: Path) -> dict[str, bytes]:
+    return {
+        path.relative_to(package).as_posix(): path.read_bytes()
+        for path in package.rglob("*")
+        if path.is_file()
+    }
+
+
+def verify(app: str, package: Path) -> list[str]:
+    """Return a list of problems with a built package (empty when it is valid)."""
+    return check_files(package_contents(package))
+
+
+def write_zip(app: str, package: Path, output: Path) -> Path:
+    """Write the deployment archive: the package's files at the archive root."""
+    archive = output / ZIP_NAMES[app]
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for path in sorted(package.rglob("*")):
-            if path.is_file():
-                # The app folder's contents sit at the zip root: that is the
-                # Web App's deployment root (app.py and requirements.txt at the top).
-                bundle.write(path, path.relative_to(package).as_posix())
+        for name, content in sorted(package_contents(package).items()):
+            entry = zipfile.ZipInfo(name, date_time=ZIP_TIMESTAMP)
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = ZIP_FILE_MODE << 16
+            bundle.writestr(entry, content)
     return archive
+
+
+def verify_zip(app: str, archive: Path, package: Path) -> list[str]:
+    """Check the archive itself: same files as the package, at the root, nothing extra."""
+    with zipfile.ZipFile(archive) as bundle:
+        if bundle.testzip() is not None:
+            return [f"corrupt archive: {archive.name}"]
+        files = {info.filename: bundle.read(info) for info in bundle.infolist()}
+    problems = check_files(files)
+    nested = sorted(name for name in files if name.startswith(f"{app}/"))
+    if nested:
+        problems.append(f"files inside a parent folder instead of the root: {nested[0]}")
+    if files != package_contents(package):
+        problems.append("archive contents differ from the package folder")
+    return problems
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -143,7 +188,16 @@ def main(argv: list[str] | None = None) -> int:
         size_kb = sum(p.stat().st_size for p in package.rglob("*") if p.is_file()) / 1024
         print(f"{app}: OK ({count} files, {size_kb:.0f} KB) -> {package}")
         if args.zip:
-            print(f"  zip: {write_zip(package)}")
+            archive = write_zip(app, package, args.output)
+            zip_problems = verify_zip(app, archive, package)
+            if zip_problems:
+                failed = True
+                print(f"  zip: FAILED {archive}")
+                for problem in zip_problems:
+                    print(f"    - {problem}")
+                continue
+            print(f"  zip: {archive} ({archive.stat().st_size / 1024:.0f} KB)")
+            print(f"  sha256: {sha256(archive)}")
     return 1 if failed else 0
 
 

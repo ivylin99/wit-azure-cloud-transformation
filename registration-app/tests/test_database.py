@@ -35,8 +35,10 @@ def test_sql_server_ddl_uses_unicode_text_columns():
     statement = ddl(mssql.dialect())
     for column, length in TEXT_COLUMNS.items():
         assert f"{column} NVARCHAR({length}) NOT NULL" in statement
+    assert "submission_key VARCHAR(64) NOT NULL" in statement
     assert "created_at DATETIMEOFFSET NOT NULL" in statement
     assert "UNIQUE (reference)" in statement
+    assert "UNIQUE (submission_key)" in statement
 
 
 def test_azure_sql_script_matches_the_model():
@@ -44,7 +46,37 @@ def test_azure_sql_script_matches_the_model():
     for column, length in TEXT_COLUMNS.items():
         assert re.search(rf"\b{column}\s+NVARCHAR\({length}\)\s+NOT NULL", script), column
     assert re.search(r"\bcreated_at\s+DATETIMEOFFSET\s+NOT NULL", script)
-    assert "CONSTRAINT UQ_registrations_reference UNIQUE" in script
+    assert re.search(r"\bsubmission_key\s+VARCHAR\(64\)\s+NOT NULL", script)
+    assert re.search(
+        r"\breference\s+NVARCHAR\(20\)\s+NOT NULL\s+CONSTRAINT UQ_registrations_reference UNIQUE",
+        script,
+    )
+    assert re.search(
+        r"\bsubmission_key\s+VARCHAR\(64\)\s+NOT NULL\s+"
+        r"CONSTRAINT UQ_registrations_submission_key UNIQUE",
+        script,
+    )
+    assert "PRIMARY KEY" in script
+    # The schema script is for the administrator: it grants nothing to the app.
+    assert "GRANT" not in script.upper()
+    assert "CREATE USER" not in script.upper()
+
+
+def test_app_user_script_grants_only_what_the_workflow_needs():
+    script = (SCHEMA_DIR / "azure-sql-app-user.sql").read_text()
+    statements = [
+        line.strip()
+        for line in script.splitlines()
+        if line.strip() and not line.lstrip().startswith("--")
+    ]
+    grants = [line for line in statements if line.upper().startswith("GRANT")]
+    assert grants == [
+        "GRANT SELECT, INSERT ON OBJECT::dbo.registrations TO [<registration-web-app-name>];"
+    ]
+    assert "CREATE USER [<registration-web-app-name>] FROM EXTERNAL PROVIDER;" in statements
+    for forbidden in ("ALTER ROLE", "db_owner", "UPDATE", "DELETE", "CONTROL", "ALTER ANY"):
+        assert not any(forbidden in line for line in statements), forbidden
+    assert not any("PASSWORD" in line.upper() for line in statements)
 
 
 def test_sqlite_script_matches_the_model():
@@ -54,6 +86,32 @@ def test_sqlite_script_matches_the_model():
         assert f"{column} VARCHAR({length}) NOT NULL" in sqlite_ddl
         assert re.search(rf"\b{column}\s+VARCHAR\({length}\)\s+NOT NULL", script), column
     assert re.search(r"\breference\s+VARCHAR\(20\)\s+NOT NULL UNIQUE", script)
+    assert "submission_key VARCHAR(64) NOT NULL" in sqlite_ddl
+    assert re.search(r"\bsubmission_key\s+VARCHAR\(64\)\s+NOT NULL UNIQUE", script)
+
+
+def test_sqlite_script_creates_a_working_table(tmp_path):
+    # The integration tests and the migration rely on this script; apply it for real.
+    import sqlite3
+
+    connection = sqlite3.connect(tmp_path / "s.db")
+    try:
+        connection.executescript((SCHEMA_DIR / "sqlite-schema.sql").read_text())
+        row = ("WIT-AAAAAAAA", "k" * 64, "A", "B", "a@example.com", "calgary", "it", "networking")
+        insert = (
+            "INSERT INTO registrations (reference, submission_key, first_name, last_name, "
+            "email, campus, school, program) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        connection.execute(insert, row)
+        duplicate_key = ("WIT-BBBBBBBB", *row[1:])
+        try:
+            connection.execute(insert, duplicate_key)
+        except sqlite3.IntegrityError as exc:
+            assert "submission_key" in str(exc)
+        else:
+            raise AssertionError("duplicate submission_key was accepted")
+    finally:
+        connection.close()
 
 
 def test_unicode_names_round_trip_through_sqlite(submit, registrations):

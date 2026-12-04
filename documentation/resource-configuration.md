@@ -47,21 +47,42 @@ IT instructor resources: templates, instructor VMs and their disks/NICs.
 ## Web App configuration (planned)
 
 Values are applied as App Service application settings, which reach the app as
-environment variables. None have been created.
+environment variables. None have been created. Full runbook:
+[deployment-guide.md](deployment-guide.md).
 
 | Setting | Informational Web App | Registration Web App |
 |---|---|---|
-| Runtime | Python 3.13, Linux | Python 3.13, Linux |
-| Deployment root | Contents of `information-app/` | Contents of `registration-app/` |
-| Startup command | `gunicorn --bind=0.0.0.0:8000 --timeout 600 app:app` | `gunicorn --bind=0.0.0.0:8000 --timeout 600 --workers 2 app:app` |
-| `REGISTRATION_APP_URL` | `https://<registration web app>.azurewebsites.net` | — |
+| Runtime | Python 3.13, Linux, built-in image | Python 3.13, Linux, built-in image |
+| Deployment | ZIP deploy of `build/wit-information.zip` | ZIP deploy of `build/wit-registration.zip` |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` | `true` |
+| Startup command | `gunicorn --bind=0.0.0.0 --timeout 600 app:app` | `gunicorn --bind=0.0.0.0 --timeout 600 --workers 2 app:app` |
+| `REGISTRATION_APP_URL` | Interim: `https://<information host>/#register`; then `https://<registration host>` | — |
 | `APP_ENV` | — | `production` |
-| `SECRET_KEY` | — | 64 random hex characters (secret) |
-| `DATABASE_URL` | — | Azure SQL, managed identity (Phase 5) |
-| `INFORMATION_APP_URL` | — | `https://<informational web app>.azurewebsites.net` |
-| Health check path | `/health` | `/health` (or `/health/ready` once added) |
-| HTTPS only | On | On |
+| `SECRET_KEY` | — | 64 random hex characters (secret, never printed or committed) |
+| `INFORMATION_APP_URL` | — | `https://<information host>` |
+| `AZURE_SQL_SERVER` | — | `sql-wit-registration-ll26.database.windows.net` † |
+| `AZURE_SQL_DATABASE` | — | `sqldb-wit-registration` |
+| Health check path | `/health` | `/health` (`/health/ready` for manual checks) |
+| HTTPS only / minimum TLS | On / 1.2 | On / 1.2 |
+| FTP/FTPS | Disabled | Disabled |
 | Managed identity | Off | System-assigned |
+| Access restriction | None | Own IP only until the database setup is verified |
+
+Host names are read from Azure after creation (`az webapp show --query defaultHostName`)
+rather than assumed. Nothing in the code hard-codes an Azure host name.
+
+## Azure SQL configuration (planned)
+
+| Setting | Value |
+|---|---|
+| Authentication | Microsoft Entra only (no SQL logins); the deploying user is the Entra admin |
+| App sign-in | Web app's system-assigned managed identity (`Authentication=ActiveDirectoryMsi`) |
+| Driver | Microsoft ODBC Driver 18 for SQL Server through pyodbc (presence in App Service to be verified) |
+| Encryption | `Encrypt=yes`, `TrustServerCertificate=no`; server minimum TLS 1.2 |
+| Firewall | Registration app's possible outbound IPs; temporary admin IP removed after setup; "Allow Azure services" off |
+| Schema | `database/azure-sql-schema.sql`, applied once by the Entra admin |
+| App permissions | `database/azure-sql-app-user.sql`: `SELECT, INSERT` on `dbo.registrations` only |
+| Compute (proposed) | Serverless General Purpose with the free offer and auto-pause, if available on the subscription |
 
 ## Approved instructor operating systems
 
@@ -72,8 +93,8 @@ environment variables. None have been created.
 
 | Resource | Decision |
 |---|---|
-| App Service Plan | Pending: lowest tier that supports two Linux apps and the demo requirements |
-| Azure SQL Database | Pending: serverless or Basic tier with auto-pause where available |
+| App Service Plan | Pending approval: Free (F1) if its limits are acceptable for the demonstration, otherwise Basic (B1); see `cost-management.md` |
+| Azure SQL Database | Pending approval: free offer (serverless, auto-pause) if available; otherwise the cheapest priced option |
 | Instructor VMs | Pending: smallest available B-series size; auto-shutdown enabled |
 
 ## Actual deployed names
