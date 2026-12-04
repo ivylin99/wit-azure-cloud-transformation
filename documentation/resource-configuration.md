@@ -44,6 +44,25 @@
 Academic resources: App Service Plan, both web apps, SQL server and database.
 IT instructor resources: templates, instructor VMs and their disks/NICs.
 
+## Web App configuration (planned)
+
+Values are applied as App Service application settings, which reach the app as
+environment variables. None have been created.
+
+| Setting | Informational Web App | Registration Web App |
+|---|---|---|
+| Runtime | Python 3.13, Linux | Python 3.13, Linux |
+| Deployment root | Contents of `information-app/` | Contents of `registration-app/` |
+| Startup command | `gunicorn --bind=0.0.0.0:8000 --timeout 600 app:app` | `gunicorn --bind=0.0.0.0:8000 --timeout 600 --workers 2 app:app` |
+| `REGISTRATION_APP_URL` | `https://<registration web app>.azurewebsites.net` | — |
+| `APP_ENV` | — | `production` |
+| `SECRET_KEY` | — | 64 random hex characters (secret) |
+| `DATABASE_URL` | — | Azure SQL, managed identity (Phase 5) |
+| `INFORMATION_APP_URL` | — | `https://<informational web app>.azurewebsites.net` |
+| Health check path | `/health` | `/health` (or `/health/ready` once added) |
+| HTTPS only | On | On |
+| Managed identity | Off | System-assigned |
+
 ## Approved instructor operating systems
 
 - Windows Server 2019 (Datacenter)

@@ -47,8 +47,40 @@ Run each app's tests separately: both apps have a module named `app`.
 | L-36 | Unicode names round-trip through SQLite; `created_at` is the current UTC time | Values unchanged | Pass (Phase 3 review) |
 | L-37 | Each app's tests pass when the app folder is copied on its own (independent deployment) | 24 and 109 passed (2 schema-file tests need the repo) | Pass (Phase 3 review, manual) |
 
-Latest run (2026-12-03): information app 24 passed, registration app 111 passed, Ruff lint
-and format clean, design-system files in sync.
+| L-38 | `FLASK_DEBUG=1` does not enable debug mode (both apps) | `app.debug` is False | Pass (Phase 4) |
+
+## Repository tests (Phase 4): `pytest tests/tools tests/integration`
+
+| ID | Test | Expected result | Status |
+|---|---|---|---|
+| I-01 | Both apps start under gunicorn from their deployment packages; `/health` 200 JSON | Healthy | Pass |
+| I-02 | Informational homepage links to the configured registration URL | All links match | Pass |
+| I-03 | CSS and JavaScript served with correct content types (both apps) | 200, `text/css`, `javascript` | Pass |
+| I-04 | Full workflow under gunicorn (production config, 2 workers): form → CSRF → submit → 303 → confirmation → reference in SQLite → 3 refreshes add nothing → return link → other session redirected → no personal data in logs | All steps pass | Pass |
+| I-05 | Server-side validation over HTTP without a browser | 400, messages, nothing stored | Pass |
+| I-06 | Generic 404 and CSRF error pages; no tracebacks or debugger | Generic pages | Pass |
+| I-07 | Production refuses missing/short `SECRET_KEY`, missing `DATABASE_URL`, unsafe `INFORMATION_APP_URL`; no SQLite fallback | Non-zero exit, message in log, no `instance/` | Pass |
+| I-08 | Informational app refuses an unsafe `REGISTRATION_APP_URL` | Non-zero exit | Pass |
+| I-09 | Production does not create tables; saving then fails with a generic 503 and logs only the error type | No tables; generic message | Pass |
+| I-10 | `FLASK_DEBUG=1` ignored under gunicorn | No debugger page | Pass |
+| I-11 | Graceful shutdown on SIGTERM (both apps, 2 workers) | Exit code 0 | Pass |
+| T-01 | `package_app.py`: packages contain runtime files only; forbidden and stale files detected; zip has app files at its root | As expected | Pass |
+| T-02 | `inspect_sqlite.py`: read-only, no personal data, no file creation, newest references first, argument limits | As expected | Pass |
+| P-01 | Each package runs with only its own `requirements.txt` installed (fresh virtual environments) | `/health` 200; no dev tools installed | Pass (manual) |
+| P-02 | Every CI job's install and commands replayed in fresh Python 3.13 environments | All pass | Pass (manual); GitHub run pending |
+| S-01 | `pip-audit --strict` on all three requirements files | No known vulnerabilities | Pass |
+| S-02 | pip-audit with the vulnerability service unreachable | Exit code 1 (not a pass) | Pass |
+
+| I-12 | Same form sent again under gunicorn → original confirmation with notice, no new record | 303, notice, count unchanged | Pass |
+| I-13 | 4 identical copies of one form sent simultaneously (2 workers) | No server errors; each request 303/409; 1–4 records. Observed: 4 records (documented limitation) | Pass |
+| L-39 | One-time submission token: resubmission → original confirmation; repeated resubmissions; correct-and-resubmit after 400; retry after a database failure (503); missing/forged/malformed token → 409; new form allows a new registration; token from another browser is stale | As expected, no duplicates | Pass (Phase 4) |
+| L-40 | Confirmation lifetime: available at 30:00, expired at 30:01, session cleared, future save time rejected, lifetime configurable, resubmission after expiry saves nothing | As expected | Pass (Phase 4) |
+| L-41 | Non-ASCII CSRF or submission token | 400 / 409, not 500 | Pass (Phase 4 fix) |
+
+Latest run (2026-12-03): information app 25 passed, registration app 133 passed, repository
+tests 33 passed (17 integration, 16 tooling), Ruff lint and format clean, design-system
+files in sync, pip-audit clean. The new messages were also checked visually in Chrome.
+The development database was unchanged by all test runs (SHA-256 compared before and after).
 
 ## Browser checks: informational website (Phase 2, 2026-12-03)
 

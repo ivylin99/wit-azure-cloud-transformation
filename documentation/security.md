@@ -19,6 +19,8 @@
 | No secret stored in code: development generates a random key when `SECRET_KEY` is unset | In place (Phase 3 review fix) |
 | Production refuses to start without `SECRET_KEY` (at least 32 characters) and `DATABASE_URL` | In place (tested) |
 | Production never runs DDL (`AUTO_CREATE_TABLES` off); schema applied by script | In place (Phase 3 review fix) |
+| Debug mode forced off in both apps, even if `FLASK_DEBUG=1` is set (Flask reads it at startup) | In place (Phase 4 fix, tested under gunicorn) |
+| Production startup checks verified under gunicorn: unsafe settings stop the server; messages only in the server log | In place (Phase 4, integration tests) |
 | ORM-based, parameterized database access (SQLAlchemy) | In place |
 | Server-side input validation with allow-listed campus/school/program values | In place (`forms.py`); client-side checks are only a convenience |
 | CSRF protection on the registration form (session token, constant-time compare) | In place |
@@ -42,22 +44,69 @@ Not in this phase (by design): authentication, an admin dashboard and email deli
 
 | Question | Finding |
 |---|---|
-| Are CSRF tokens unpredictable and validated? | Yes: `secrets.token_urlsafe(32)` (256 bits) per session, kept in the signed session cookie, compared with `hmac.compare_digest` on every POST. The token is not rotated per request. |
-| Can the confirmation page be seen by others? | Only by the browser session that submitted the form (the reference is in its signed session cookie). The page stays available in that session until the browser is closed, so a shared computer could show it to the next user. |
-| Can repeated submissions create duplicates? | A double click is blocked by JavaScript. Without JavaScript, or after Back and submit, a second record is created with a new reference. No duplicate detection by email exists, by design. |
+| Are CSRF tokens unpredictable and validated? | Yes: `secrets.token_urlsafe(32)` (256 bits) per session, kept in the signed session cookie, compared in constant time on every POST. The token is not rotated per request. Phase 4 fix: tokens are compared as bytes, so malformed non-ASCII input returns 400 instead of a server error. |
+| Can the confirmation page be seen by others? | Only by the browser session that submitted the form (the reference is in its signed session cookie), and since Phase 4 for 30 minutes only. |
+| Can repeated submissions create duplicates? | Since Phase 4, a form that was already saved is recognised by its one-time token and leads to the original confirmation. Copies sent at the same moment are not covered (see below). No duplicate detection by email exists, by design. |
 | Does reference collision handling roll back and retry? | Yes: each attempt runs in its own transaction; an `IntegrityError` rolls it back and a new reference is tried, up to 5 times (tested). Any `IntegrityError` is treated as a collision; other constraints cannot fail for validated input. |
 | Can a database failure show a success message? | No: the redirect to the confirmation page happens only after a commit; failures return 503 with "not saved" (tested with a dropped table and a failing commit). |
 | Oversized or malformed requests? | Bodies over 16 KB return 413; missing fields, unknown codes and malformed values return 400 with messages; non-POST to `/register` redirects. |
 | Session cookie confidentiality | Flask session cookies are signed, not encrypted. They contain only the CSRF token and the last reference, never personal details. |
 | Dependencies | OSV database query (2026-12-03) found no known vulnerabilities in the installed versions of Flask, Werkzeug, Jinja2, MarkupSafe, itsdangerous, SQLAlchemy, gunicorn and other packages. `pip-audit` is not installed and was not run. |
 
+## Supply chain and CI (Phase 4)
+
+| Control | Status |
+|---|---|
+| `pip-audit --strict` on every requirements file, locally and in CI; an unreachable vulnerability service fails the job | In place (CI not yet run on GitHub) |
+| Requirement files have upper bounds: no automatic major-version upgrades | In place |
+| CI token is read-only (`contents: read`); checkout does not keep credentials; no Azure credentials in CI | In place |
+| Only official GitHub actions (`actions/checkout@v7`, `actions/setup-python@v7`) | In place |
+| Deployment packages exclude tests, databases, `instance/`, `.env` files, keys and caches (checked by script) | In place |
+
 ## Outstanding production-readiness items
 
-- Rate limiting on `POST /register` (platform or gateway level)
-- HTTPS only and HSTS (App Service setting or response header)
-- Data retention and deletion rules for registrations
+- Rate limiting on `POST /register` (App Service or gateway level)
+- HTTPS only and HSTS (Phase 8, when HTTPS is live)
+- Data retention and deletion rules for registrations; retention of access logs (they
+  contain client IP addresses, never form data)
 - Monitoring and alerting (Application Insights)
-- Optional: clear the confirmation after it is viewed, if shared computers are a concern
+- A unique submission key in the database, to cover simultaneous duplicate requests
+  (Phase 5, before the Azure SQL schema is applied)
+
+## Duplicate-submission protection and confirmation lifetime
+
+**One-time submission token.** Every form carries a second hidden field,
+`submission_token`, matched against the signed session cookie:
+
+| Situation | Result |
+|---|---|
+| New form, valid data | Saved; the token is used up **only after the commit**; 303 to the confirmation |
+| Invalid data | 400 with errors; token still valid, so the corrected form can be sent |
+| Database failure | 503 "not saved"; token still valid, so the same form can be sent again |
+| The same form sent again (Back and submit, a second click, a resent POST) | 303 to the **original** confirmation with the notice "No second registration was created"; nothing saved |
+| Missing, unknown, malformed or expired token | 409 "already submitted or out of date"; nothing saved; values and errors shown with a new token, so a deliberate new registration is still possible |
+
+**Confirmation lifetime.** The save time is stored next to the reference in the signed
+session cookie. `/confirmation` shows the registration for **30 minutes**
+(`CONFIRMATION_LIFETIME`); after that, or if the time is in the future, the server removes
+both values from the session and redirects to the form. The browser cannot extend the time,
+because the cookie is signed with `SECRET_KEY`.
+
+**Limitations (documented, tested):**
+
+- The token lives in the browser's cookie, not in the database. Copies of one form that are
+  **in flight at the same moment** all carry the same unused token, and each is saved
+  (measured: 4 simultaneous copies created 4 records). JavaScript disables the submit button
+  after the first click, which covers the usual double click; without JavaScript, two very
+  fast clicks can still create two records. Full protection needs a unique submission key
+  in the database (recommended for Phase 5, before the Azure SQL schema is applied).
+- Two forms open in different tabs of the same browser share one token: after one is saved,
+  the other is treated as already submitted and leads to the first confirmation, with the
+  notice. "Submit another registration" starts a new form.
+- A different browser, or the same person later, can always register again; there is no
+  duplicate detection by email, by design.
+- The lifetime limits what a shared computer shows to the next user, but a session cookie
+  copied within those 30 minutes still shows the confirmation (no authentication, by design).
 
 ## Azure
 
