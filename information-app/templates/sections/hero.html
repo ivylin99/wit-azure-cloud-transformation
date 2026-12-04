@@ -1,0 +1,67 @@
+{% from "macros/ui.html" import button, icon %}
+<section class="hero" id="home" aria-labelledby="hero-title">
+  <div class="container hero__inner">
+    <div class="hero__content">
+      <p class="eyebrow eyebrow--on-dark">{{ institution_name }}</p>
+      <h1 class="hero__title" id="hero-title">Hands-on learning, connected across Alberta.</h1>
+      <p class="hero__lead">
+        {{ institution_short }} is a polytechnic college with a main campus in Calgary and branch campuses in
+        Edmonton and Lethbridge, offering programs through four schools: IT, Business, Health and Hospitality.
+      </p>
+      <div class="hero__actions">
+        {{ button("Register as a student", registration_url, "on-dark", "arrow-right", "lg") }}
+        {{ button("Explore schools", "#schools", "ghost-on-dark", "arrow-down", "lg") }}
+      </div>
+      <dl class="hero__facts">
+        <div><dt>Campuses</dt><dd>3</dd></div>
+        <div><dt>Schools</dt><dd>4</dd></div>
+        <div><dt>Registration</dt><dd>Online</dd></div>
+      </dl>
+    </div>
+
+    <figure class="hero__visual">
+      <svg class="campus-diagram" viewBox="0 0 440 340" role="img" aria-labelledby="diagram-title diagram-desc">
+        <title id="diagram-title">WIT campuses connected to shared online services</title>
+        <desc id="diagram-desc">A stylized diagram showing the Calgary main campus and the Edmonton and Lethbridge branch campuses, each linked to shared online services.</desc>
+        <defs>
+          <pattern id="diagram-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1.2" class="campus-diagram__dot"/>
+          </pattern>
+        </defs>
+        <rect width="440" height="340" rx="14" class="campus-diagram__bg"/>
+        <rect width="440" height="340" rx="14" fill="url(#diagram-dots)"/>
+
+        <path d="M152 78 C 220 60, 250 92, 290 112" class="campus-diagram__link"/>
+        <path d="M112 200 C 190 190, 230 150, 290 132" class="campus-diagram__link"/>
+        <path d="M190 282 C 250 250, 290 200, 338 152" class="campus-diagram__link"/>
+
+        <g class="campus-diagram__service">
+          <rect x="282" y="92" width="132" height="60" rx="12"/>
+          <path d="M312 130h20a7 7 0 0 0 1-13.9 10 10 0 0 0-19.4-1.4A7.5 7.5 0 0 0 312 130z" class="campus-diagram__cloud"/>
+          <text x="343" y="118" class="campus-diagram__label campus-diagram__label--strong">Online</text>
+          <text x="343" y="136" class="campus-diagram__label">services</text>
+        </g>
+
+        <g class="campus-diagram__node">
+          <circle cx="152" cy="78" r="18" class="campus-diagram__halo"/>
+          <circle cx="152" cy="78" r="7"/>
+          <text x="78" y="61" class="campus-diagram__label campus-diagram__label--strong">Edmonton</text>
+          <text x="78" y="113" class="campus-diagram__label">Branch campus</text>
+        </g>
+        <g class="campus-diagram__node campus-diagram__node--main">
+          <circle cx="112" cy="200" r="24" class="campus-diagram__halo"/>
+          <circle cx="112" cy="200" r="10"/>
+          <text x="46" y="246" class="campus-diagram__label campus-diagram__label--strong">Calgary</text>
+          <text x="46" y="264" class="campus-diagram__label">Main campus</text>
+        </g>
+        <g class="campus-diagram__node">
+          <circle cx="190" cy="282" r="18" class="campus-diagram__halo"/>
+          <circle cx="190" cy="282" r="7"/>
+          <text x="218" y="282" class="campus-diagram__label campus-diagram__label--strong">Lethbridge</text>
+          <text x="218" y="300" class="campus-diagram__label">Branch campus</text>
+        </g>
+      </svg>
+      <figcaption class="hero__caption">Three campuses, one connected college. Diagram is illustrative.</figcaption>
+    </figure>
+  </div>
+</section>

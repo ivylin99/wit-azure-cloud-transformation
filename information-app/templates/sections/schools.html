@@ -1,0 +1,26 @@
+{% from "macros/ui.html" import icon, section_header %}
+<section class="section" id="schools" aria-labelledby="schools-title">
+  <div class="container">
+    {{ section_header("Schools", "Four schools, one college", "Each school focuses on practical, applied education in its field.", id="schools-title") }}
+    <ul class="card-grid card-grid--4" role="list">
+      {% for school in schools %}
+      <li class="card school-card" id="school-{{ school.slug }}">
+        <span class="card__icon card__icon--lg">{{ icon(school.icon) }}</span>
+        <h3 class="card__title">{{ school.name }}</h3>
+        <p class="card__text">{{ school.description }}</p>
+        <div class="school-card__areas">
+          <p class="school-card__label">
+            Example areas <span class="badge">Demo content</span>
+          </p>
+          <ul class="chip-list" role="list">
+            {% for area in school.example_areas %}<li class="chip">{{ area }}</li>{% endfor %}
+          </ul>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="section-note">
+      Program areas are illustrative demonstration content, not an official list of programs.
+    </p>
+  </div>
+</section>

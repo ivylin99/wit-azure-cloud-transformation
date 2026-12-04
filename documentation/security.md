@@ -21,7 +21,10 @@
 | CSRF protection on the registration form | Planned |
 | Generic error pages (no stack traces to users) | Planned |
 | No passwords or sensitive personal data stored | In place (schema design) |
-| Security headers (CSP, X-Content-Type-Options, frame options) | Planned |
+| Security headers (CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy) | In place: information app (Phase 2); registration app Planned |
+| Strict CSP: scripts and styles only from the site itself; no inline scripts or styles | In place: information app |
+| Configured registration URL validated (absolute http/https only) | In place: information app |
+| No third-party assets, fonts or trackers | In place: information app |
 
 ## Azure
 

@@ -3,10 +3,10 @@
 Azure-based college cloud transformation project featuring web applications,
 Azure SQL Database, infrastructure automation, identity management and cloud security.
 
-> **Project status: Phase 1 (initialization).** The repository structure, local
-> environment, skeleton applications and documentation are in place. **No Azure
-> resources have been deployed yet.** Each section below marks what is
-> *implemented*, *planned* or *verified*.
+> **Project status: Phase 2 (informational website).** The informational website and
+> the shared design system are implemented and tested locally. The registration app is
+> still a skeleton. **No Azure resources have been deployed yet.** Each section below
+> marks what is *implemented*, *planned* or *verified*.
 
 ## Overview
 
@@ -27,8 +27,8 @@ and team information are not published in this repository.
 
 | Area | Status |
 |---|---|
-| Informational website (Flask) | Skeleton |
-| Student registration website (Flask + SQLAlchemy) | Skeleton |
+| Informational website (Flask) | Implemented and tested locally (Phase 2) |
+| Student registration website (Flask + SQLAlchemy) | Skeleton (Phase 3) |
 | Azure SQL Database schema and managed-identity access | Draft schema |
 | Windows Server 2019 instructor VM template | Planned |
 | Ubuntu Server 22.04 LTS instructor VM template | Planned |
@@ -51,11 +51,12 @@ ARM templates and Template Specs · Pytest · Ruff · GitHub Actions (planned)
 ## Repository layout
 
 ```
+design-system/       Source of truth for the shared CSS design tokens
 information-app/     Informational website (independent Flask app)
 registration-app/    Student registration app (independent Flask app)
 database/            SQLite and Azure SQL schemas
 arm-templates/       Instructor VM templates (Windows Server 2019, Ubuntu 22.04)
-scripts/             Azure CLI helper scripts (planned)
+scripts/             Design-token sync script; Azure CLI helpers (planned)
 documentation/       Architecture, security, testing, cost and design docs
 evidence/            Sanitized screenshots and test evidence
 ```
@@ -64,7 +65,12 @@ evidence/            Sanitized screenshots and test evidence
 
 | Feature | Status |
 |---|---|
-| Responsive college portal with campus and school cards | Planned |
+| Responsive single-page college site: hero, About, Campuses, Schools, Registration CTA, footer | Implemented |
+| Mobile navigation (toggle menu, Escape to close, works without JavaScript) | Implemented |
+| Navigation highlights the section in view | Implemented |
+| Registration links set by the `REGISTRATION_APP_URL` setting (validated) | Implemented |
+| Security headers, including a strict Content Security Policy | Implemented (information app) |
+| Shared design tokens kept in sync across both apps | Implemented |
 | Registration form with client-side and server-side validation | Planned |
 | Persistence to SQLite locally and Azure SQL in the cloud | Planned (model drafted) |
 | Generated registration reference and confirmation page | Planned |
@@ -73,7 +79,8 @@ evidence/            Sanitized screenshots and test evidence
 
 ## Local development
 
-Requires Python 3.13.
+Requires Python 3.13. The informational site uses port 5050, because macOS AirPlay
+Receiver occupies port 5000.
 
 ```bash
 python3.13 -m venv .venv
@@ -81,7 +88,7 @@ source .venv/bin/activate
 pip install -r information-app/requirements.txt -r registration-app/requirements.txt -r requirements-dev.txt
 cp .env.example .env
 
-(cd information-app && flask --app app run --port 5000)    # http://127.0.0.1:5000
+(cd information-app && flask --app app run --port 5050)    # http://127.0.0.1:5050
 (cd registration-app && flask --app app run --port 5001)   # http://127.0.0.1:5001
 ```
 
@@ -110,9 +117,13 @@ are restricted by policy and least-privilege RBAC. See
 (cd information-app && pytest)
 (cd registration-app && pytest)
 ruff check . && ruff format --check .
+python scripts/sync_design_tokens.py --check
 ```
 
-Smoke tests run locally. The full test plan, including Azure tests, is in
+Current results: information app 24 passed; registration app 4 passed; Ruff lint and
+format clean; design tokens in sync. Run each app's tests separately, because both apps
+have a module named `app`. Responsive layout was checked in Chrome at 1440, 1280, 768 and
+390 px. The full test plan, including Azure tests, is in
 [documentation/testing-checklist.md](documentation/testing-checklist.md).
 
 ## Cost management
@@ -121,10 +132,30 @@ Built on an Azure for Students subscription with lowest-viable SKUs, auto-shutdo
 and prompt cleanup. No costs have been incurred yet. See
 [documentation/cost-management.md](documentation/cost-management.md).
 
+## Design system
+
+A navy, white and teal visual identity built on CSS design tokens, with reusable Jinja
+macros (buttons, icons, section headers) and documented contrast ratios. All visual assets
+are original inline SVG; no photographs or third-party logos are used. See
+[documentation/design-guidelines.md](documentation/design-guidelines.md).
+
 ## Screenshots and demonstration
 
-To be added after deployment. Only sanitized evidence is published (see
+Local screenshots will be added after design review; Azure screenshots after deployment. Only sanitized evidence is published (see
 [evidence/README.md](evidence/README.md)).
+
+## Known limitations
+
+- Tested in Chrome only; not yet on real mobile devices, Safari, Firefox or screen readers
+- No automated accessibility audit tool (axe, Lighthouse) has been run
+- The registration app is still a skeleton, so the registration links lead to its placeholder page
+- No CI workflow yet; checks are run locally
+
+## Next phase (Phase 3)
+
+Registration form with client-side and server-side validation, SQLite persistence,
+registration reference and confirmation page, registration app styling with the shared
+tokens, and the GitHub Actions CI workflow.
 
 ## Lessons learned
 

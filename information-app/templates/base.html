@@ -1,24 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Western Institute of Technology{% endblock %}</title>
+  <title>{% block title %}{{ institution_name }} ({{ institution_short }}){% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ institution_name }} is a fictional polytechnic college with campuses in Calgary, Edmonton and Lethbridge. Demonstration website.{% endblock %}">
+  <meta name="theme-color" content="#0b1f3a">
+  <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {#- Loaded in <head> (not deferred) so the "js" class is set before first paint;
+      the script itself waits for DOMContentLoaded before touching the page. #}
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <!-- Phase 2: responsive navigation bar -->
-    <span class="brand">WIT</span>
-  </header>
-  <main id="main">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="demo-banner" role="note">
+    <p class="container">
+      <strong>Demonstration website.</strong>
+      {{ institution_short }} is a fictional institution created for an academic cloud computing project.
+    </p>
+  </div>
+  {% include "partials/header.html" %}
+  <main id="main" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer">
-    <!-- Phase 2: professional footer -->
-    <p>Demonstration site for an academic cloud project. Not an official institution website.</p>
-  </footer>
-  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+  {% include "partials/footer.html" %}
 </body>
 </html>

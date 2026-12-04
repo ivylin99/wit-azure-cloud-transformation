@@ -11,7 +11,7 @@ ignore = []
 
 [tool.ruff.lint.isort]
 # Local modules of each independently deployed app
-known-first-party = ["app", "config", "models"]
+known-first-party = ["app", "config", "content", "models"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101"]

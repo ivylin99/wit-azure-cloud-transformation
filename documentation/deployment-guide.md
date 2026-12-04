@@ -13,13 +13,14 @@ pip install -r information-app/requirements.txt -r registration-app/requirements
 cp .env.example .env          # edit local values
 
 # Run each app in its own terminal
-(cd information-app && flask --app app run --port 5000)
+(cd information-app && flask --app app run --port 5050)   # 5000 is used by macOS AirPlay
 (cd registration-app && flask --app app run --port 5001)
 
-# Tests (run per app)
+# Tests (run per app: both apps have a module named `app`)
 (cd information-app && pytest)
 (cd registration-app && pytest)
 ruff check . && ruff format --check .
+python scripts/sync_design_tokens.py --check
 ```
 
 ## 2. Azure prerequisites (planned)
@@ -36,7 +37,8 @@ ruff check . && ruff format --check .
 4. Enable a system-assigned managed identity on the registration app
 5. Create the SQL server with Microsoft Entra authentication, then the database
 6. Restrict SQL network access; grant the app identity `db_datareader`/`db_datawriter`
-7. Configure app settings (`APP_ENV`, `SECRET_KEY`, `DATABASE_URL`)
+7. Configure app settings: registration app `APP_ENV`, `SECRET_KEY`, `DATABASE_URL`;
+   informational app `REGISTRATION_APP_URL` = the registration app's `https://` address
 8. Deploy each app independently (zip deploy); startup command `gunicorn app:app`
 9. Run Azure tests A-01 to A-05 in `testing-checklist.md`
 
