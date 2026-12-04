@@ -1,7 +1,7 @@
 # Architecture
 
 > **Status:** both websites run locally (Phases 2 and 3) and under gunicorn with CI prepared
-> (Phase 4, in review), with SQLite for registrations. All Azure components below are
+> (Phase 4, complete), with SQLite for registrations. All Azure components below are
 > **proposed** and have not been deployed.
 
 ## Context

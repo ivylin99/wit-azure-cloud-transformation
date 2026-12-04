@@ -1,13 +1,15 @@
 # WIT Cloud Transformation: Web Applications, Database and VM Templates
 
+[![CI](../../actions/workflows/ci.yml/badge.svg?branch=develop)](../../actions/workflows/ci.yml?query=branch%3Adevelop)
+
 An academic cloud infrastructure project for the **Western Institute of Technology (WIT)**,
 a fictional polytechnic college. This repository holds two independently deployable Flask
 web applications, the registration database design and, in later phases, Azure
 infrastructure automation for instructor virtual machines.
 
-> **Status: Phase 4 of 11 (CI and deployment readiness) under review.** Both websites run
+> **Status: Phase 4 of 11 (CI and deployment readiness) complete.** Both websites run
 > locally, store registrations in SQLite and are tested under the production server
-> (gunicorn). A GitHub Actions CI workflow is written but has not run on GitHub yet.
+> (gunicorn). GitHub Actions CI runs on every push and pull request to `main` and `develop`.
 > **No Azure resources have been created.** Everything described as *planned* below has not
 > been built or deployed.
 
@@ -62,7 +64,7 @@ instructor VM templates, with their security, testing and documentation.
 | Gunicorn production server and HTTP integration tests | ✅ Implemented and verified locally |
 | Deployment packages per app (build and verification script) | ✅ Implemented and verified locally |
 | Dependency vulnerability scanning (pip-audit) | ✅ Implemented and run locally |
-| GitHub Actions CI workflow | 🟡 Implemented, replayed locally; first GitHub run pending |
+| GitHub Actions CI workflow | ✅ Implemented and passing on GitHub-hosted runners |
 | Production configuration (secure cookies, required secrets, no table creation, debug off) | 🟡 Implemented, awaiting cloud verification |
 | Azure SQL schema script and SQL Server–compatible model | 🟡 Implemented, awaiting cloud verification (checked at DDL level only) |
 | Azure SQL connectivity (ODBC, managed identity) | ⏳ Planned (Phases 5 and 8) |
@@ -203,7 +205,7 @@ More detail: [documentation/architecture.md](documentation/architecture.md).
 | Infrastructure as Code | — | ARM templates, Template Specs (Bicep as a possible later step) |
 | Security | CSP and security headers, CSRF tokens, server-side validation, signed session cookies | Managed identity, Microsoft Entra authentication, RBAC, Azure Policy, HTTPS only |
 | Testing | Pytest, Ruff (lint and format), design-system sync check, gunicorn integration tests | — |
-| CI and supply chain | GitHub Actions workflow (first run pending), pip-audit | Continuous delivery to App Service (manual approval) |
+| CI and supply chain | GitHub Actions workflow, pip-audit | Continuous delivery to App Service (manual approval) |
 | Development tools | Git, GitHub, Python virtual environment, Chrome DevTools | Azure CLI |
 
 No frontend framework, CSS framework or Node.js build step is used.
@@ -407,11 +409,16 @@ app **133 passed**; repository tests **33 passed** (17 gunicorn integration, 16 
 Ruff lint and format clean; design-system files in sync; pip-audit found no known
 vulnerabilities. Tests use temporary databases and never touch the development database.
 
+**First GitHub Actions run (2026-12-04 UTC, pull request #3):** all five jobs passed on
+GitHub-hosted Ubuntu runners with Python 3.13.18, with the same test counts as above and
+no known vulnerabilities reported by pip-audit ([run 47264547741](../../actions/runs/47264547741)).
+
 ### Continuous Integration
 
 Every push and pull request to `main` or `develop` runs [`ci.yml`](.github/workflows/ci.yml)
-on GitHub-hosted Ubuntu runners. The workflow has not run on GitHub yet; its steps were
-replayed locally in fresh environments.
+on GitHub-hosted Ubuntu runners. The badge at the top of this README shows the latest
+result for `develop`; because the repository is private, it is visible only to signed-in
+users with access.
 
 ```mermaid
 flowchart LR
@@ -438,7 +445,7 @@ and without JavaScript. Test plan and results:
 | 1 | Project initialization and GitHub setup | ✅ Complete |
 | 2 | Design system and informational website | ✅ Complete |
 | 3 | Registration website and local database persistence | ✅ Complete |
-| 4 | Database verification, integration testing and CI | 🔍 In review |
+| 4 | Database verification, integration testing and CI | ✅ Complete |
 | 5 | Azure SQL and ODBC preparation | ⏳ Planned |
 | 6 | Windows Server and Ubuntu ARM templates | ⏳ Planned |
 | 7 | Azure infrastructure deployment | ⏳ Planned |
@@ -473,7 +480,6 @@ captures stay in `evidence/raw/` (git-ignored). See [evidence/README.md](evidenc
 - Browser testing in Chrome only. Not yet tested: Safari, Firefox, real mobile devices,
   screen readers, actual 200 % browser zoom, and automated accessibility tools (axe,
   Lighthouse). Full WCAG conformance is **not** claimed
-- The CI workflow has not run on GitHub yet
 - `/health` confirms the process is running, not that a database is reachable
 
 **Future improvements**

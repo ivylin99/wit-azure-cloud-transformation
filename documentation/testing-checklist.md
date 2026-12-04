@@ -16,7 +16,7 @@ Run each app's tests separately: both apps have a module named `app`.
 | L-05 | Invalid registration input rejected (missing, too long, bad email, unknown codes, school/program mismatch, unconfirmed) | 400; form re-shown with errors and values; nothing stored | Pass (Phase 3) |
 | L-06 | Confirmation page shows reference | Reference and summary shown after a 303 redirect | Pass (Phase 3) |
 | L-07 | Internal errors hidden from users | Generic 503 message; no stack trace; nothing stored; no form data in logs | Pass (Phase 3) |
-| L-08 | Ruff lint and format checks | No errors | Pass (local, Phase 2); CI pending |
+| L-08 | Ruff lint and format checks | No errors | Pass (local, Phase 2; GitHub Actions, Phase 4) |
 | L-09 | Information app: `/health` | `{"status": "ok"}` | Pass (Phase 2) |
 | L-10 | Calgary, Edmonton, Lethbridge rendered with correct main/branch roles | All present | Pass (Phase 2) |
 | L-11 | Four schools rendered, each with its card | All present | Pass (Phase 2) |
@@ -67,7 +67,7 @@ Run each app's tests separately: both apps have a module named `app`.
 | T-01 | `package_app.py`: packages contain runtime files only; forbidden and stale files detected; zip has app files at its root | As expected | Pass |
 | T-02 | `inspect_sqlite.py`: read-only, no personal data, no file creation, newest references first, argument limits | As expected | Pass |
 | P-01 | Each package runs with only its own `requirements.txt` installed (fresh virtual environments) | `/health` 200; no dev tools installed | Pass (manual) |
-| P-02 | Every CI job's install and commands replayed in fresh Python 3.13 environments | All pass | Pass (manual); GitHub run pending |
+| P-02 | Every CI job's install and commands replayed in fresh Python 3.13 environments | All pass | Pass (manual); also passed on GitHub Actions (run 47264547741) |
 | S-01 | `pip-audit --strict` on all three requirements files | No known vulnerabilities | Pass |
 | S-02 | pip-audit with the vulnerability service unreachable | Exit code 1 (not a pass) | Pass |
 

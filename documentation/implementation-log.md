@@ -47,3 +47,6 @@ axe/Lighthouse.
 | 6 | Medium | A malformed (non-ASCII) CSRF token made `hmac.compare_digest` raise `TypeError`, giving HTTP 500 and a logged traceback (present since Phase 3) | Fixed: tokens compared as bytes (400/409). Regression tests |
 | 7 | Info | Duplicate protection is per browser session: simultaneous in-flight copies of one form are all saved (measured 4 of 4) | Documented; database-level submission key recommended for Phase 5 |
 
+First GitHub Actions run (2026-12-04 UTC, pull request #3, run 47264547741): all five jobs
+passed with no failures to fix. The README CI badge was added afterwards.
+

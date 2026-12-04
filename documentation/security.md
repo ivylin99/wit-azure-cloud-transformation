@@ -57,7 +57,7 @@ Not in this phase (by design): authentication, an admin dashboard and email deli
 
 | Control | Status |
 |---|---|
-| `pip-audit --strict` on every requirements file, locally and in CI; an unreachable vulnerability service fails the job | In place (CI not yet run on GitHub) |
+| `pip-audit --strict` on every requirements file, locally and in CI; an unreachable vulnerability service fails the job | In place (verified on GitHub Actions) |
 | Requirement files have upper bounds: no automatic major-version upgrades | In place |
 | CI token is read-only (`contents: read`); checkout does not keep credentials; no Azure credentials in CI | In place |
 | Only official GitHub actions (`actions/checkout@v7`, `actions/setup-python@v7`) | In place |

@@ -1,8 +1,8 @@
 # CI and Deployment Readiness (Phase 4)
 
-> **Status:** implemented and verified locally. The GitHub Actions workflow has been
-> replayed step by step in fresh local environments, but it is only fully verified once it
-> runs on GitHub. **No Azure resources exist and nothing is deployed.**
+> **Status:** implemented, verified locally and passing on GitHub Actions (first run
+> 2026-12-04 UTC, all five jobs successful). **No Azure resources exist and nothing is
+> deployed.**
 
 ## Contents
 
@@ -57,10 +57,13 @@ File: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 | `dependency-audit` | `pip-audit --strict` on each requirements file | A known vulnerability, a package that cannot be audited, or the vulnerability service is unreachable |
 | `integration` (after `quality` and `unit-tests`) | Build and verify both deployment packages; tooling tests; gunicorn integration tests | A package is incomplete or contains forbidden files, or the apps misbehave under gunicorn |
 
-**Not yet verified:** the workflow can only be fully verified when it is pushed to GitHub.
-Locally, every job's install and command sequence was replayed in fresh Python 3.13
-virtual environments, and all passed. A CI badge will be added to the README only after a
-successful run on GitHub.
+**Verified on GitHub:** the first run, for pull request #3 ([run 47264547741](../../../actions/runs/47264547741)),
+passed every job on `ubuntu-latest` with Python 3.13.18: unit tests 25 and 133 passed, 51
+files lint- and format-clean, design system in sync, pip-audit found no known
+vulnerabilities in any of the three requirements files, both packages built and verified,
+16 tooling and 17 gunicorn integration tests passed. Before that, every job's install and
+command sequence had been replayed locally in fresh Python 3.13 virtual environments. The
+README CI badge was added only after this successful run.
 
 ## 3. Running the checks locally
 
