@@ -1,0 +1,34 @@
+{% from "macros/ui.html" import brand %}
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__grid">
+      <div class="site-footer__brand">
+        {{ brand(url_for("index"), institution_short, institution_name) }}
+        <p class="site-footer__text">
+          Student registration for a fictional polytechnic college with campuses in Calgary, Edmonton and Lethbridge.
+        </p>
+      </div>
+      <nav class="site-footer__nav" aria-labelledby="footer-registration">
+        <h2 class="site-footer__heading" id="footer-registration">Registration</h2>
+        <ul>
+          <li><a href="{{ url_for('index') }}">Registration form</a></li>
+        </ul>
+      </nav>
+      <nav class="site-footer__nav" aria-labelledby="footer-wit">
+        <h2 class="site-footer__heading" id="footer-wit">WIT website</h2>
+        <ul>
+          <li><a href="{{ information_url }}/">Home</a></li>
+          <li><a href="{{ information_url }}/#campuses">Campuses</a></li>
+          <li><a href="{{ information_url }}/#schools">Schools</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="site-footer__legal">
+      <p>
+        <strong>Educational demonstration.</strong> {{ institution_name }} ({{ institution_short }}) is a fictional
+        institution. This application is part of an academic cloud computing project and is not an official college
+        website. Submitting a registration is not an application for admission or enrollment.
+      </p>
+    </div>
+  </div>
+</footer>
