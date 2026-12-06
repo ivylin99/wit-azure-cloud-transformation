@@ -1,8 +1,10 @@
 # Cost Management
 
-> **No Azure resources have been created and no costs have been incurred.**
-> No prices in this repository are claimed as actual costs until verified with
-> the Azure Pricing Calculator and billing data.
+> **Status (2026-12-06):** Azure resources are provisioned in Canada East (App Service Plan
+> `asp-wit-web` **B1**, two web apps, SQL server and the serverless database with the free
+> offer); charges are therefore being incurred for the B1 plan. Actual spend is taken from
+> Cost Management, not from this page. Prices here are retail list-price estimates until
+> confirmed with the Azure Pricing Calculator and billing data.
 
 ## Subscription
 
@@ -32,9 +34,9 @@ to the payment method on file from the moment it exists. Therefore:
   and alerts in place first
 - Choose the lowest SKU that meets each demo requirement; no premium SKUs
 - Price every billable resource in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/)
-  (Canada Central, CAD) and get approval **before** creating it
+  (Canada East, CAD) and get approval **before** creating it
 - Deploy close to the recording date and remove resources afterwards
-- Enable VM auto-shutdown and stop/deallocate unused VMs
+- Stop (deallocate) VMs after use; the templates' optional auto-shutdown schedule (off by default) can do it daily
 - Tag every resource for departmental cost views (simulated billing)
 
 ## What can incur charges
@@ -47,24 +49,44 @@ to the payment method on file from the moment it exists. Therefore:
 | Azure SQL logical server | No | The server is a management container |
 | Azure SQL database | **Yes**, unless covered by the free offer | Serverless bills compute per second while running and storage while it exists. The free offer covers monthly limits for one database per subscription and can auto-pause when they are exhausted, instead of billing |
 | Backup storage | Possibly | Depends on redundancy (Local, Zone, Geo) and retention; check before choosing geo-redundant backups for the Canada East recovery requirement (Phase 9) |
-| Windows Server and Ubuntu VMs (Phase 7) | **Yes** | Compute while running; disks and public IPs even when deallocated. The Windows licence adds to the compute price |
+| Windows Server and Ubuntu VMs (Phase 7) | **Yes** | Compute while running; the Standard SSD OS disks even when deallocated. The Windows licence adds to the compute price. The templates create no public IP, no data disk and no storage account; optional daily auto-shutdown at 19:00 (off by default) can limit compute hours; otherwise stop (deallocate) the VMs after each session |
+| Template Specs (Phase 7) | No compute | They store template JSON only; nothing runs until a VM is deployed from them |
+| `vnet-wit-main`, its subnets, `nsg-wit-instructor` | No | Virtual networks, subnets and NSGs are not billed; a VPN gateway, Bastion, Firewall or NAT gateway would be (none is created) |
 | Outbound data transfer, log storage | Small | Keep logging to the file system short-term; no Application Insights unless approved |
 
-## Proposed SKUs (pending approval)
+## SKUs
 
-| Resource | Proposal | Why |
+| Resource | SKU | Notes |
 |---|---|---|
-| App Service Plan `asp-wit-web` | **F1 (Free), Linux** first (no charge on Pay-As-You-Go), to see whether its limits are acceptable for both apps and the demonstration; **B1 (Basic)** only if needed | Lowest cost. B1 gives dedicated compute and Always On but is billed hourly while the plan exists |
-| Azure SQL `sqldb-wit-registration` | **Serverless General Purpose with the free offer** (auto-pause when free limits are exhausted), if the Pay-As-You-Go subscription is eligible | No charge within the monthly free limits; with `AutoPause` the database pauses instead of billing. A database created without the free offer is billed |
+| App Service Plan `asp-wit-web` | **B1 (Basic), Linux**, provisioned | Billed hourly while the plan exists, even when the web apps are stopped. F1 was the first proposal |
+| Azure SQL `sqldb-wit-registration` | **Serverless General Purpose (GP_S_Gen5) with the free offer, AutoPause**, provisioned | No charge within the monthly free limits; with `AutoPause` the database pauses instead of billing |
+| Instructor VMs | **`Standard_D2als_v6`** (default in both templates), pending price confirmation | See the estimate below |
+
+## Instructor VM estimate (`Standard_D2als_v6`, Canada East)
+
+Retail pay-as-you-go list prices in CAD from the public Azure Retail Prices API
+(`prices.azure.com`), queried 2026-12-06. Estimates only, without taxes or discounts;
+**confirm in the Azure Pricing Calculator before the first VM deployment.**
+
+| Item | Unit price (CAD) | 20 h of use in a month | Running 730 h (whole month) |
+|---|---|---|---|
+| `Standard_D2als_v6` Windows (licence included) | 0.2605 / hour | 5.21 | 190.17 |
+| `Standard_D2als_v6` Linux | 0.1283 / hour | 2.57 | 93.66 |
+| Windows OS disk, Standard SSD E10 (127 GB image → 128 GiB) | 15.12 / month while it exists | 15.12 | 15.12 |
+| Ubuntu OS disk, Standard SSD E4 (30 GB image → 32 GiB) | 3.78 / month while it exists | 3.78 | 3.78 |
+| **Both VMs** | | **≈ 26.68** | **≈ 302.73** |
+
+Compute stops when a VM is stopped (deallocated); the OS disks are billed until the VMs
+are deleted. Small additional charges (disk operations, outbound data) are not included.
 
 ## Estimate (to complete with the Azure Pricing Calculator)
 
 | Resource | SKU | Region | Hours | Monthly estimate (CAD) |
 |---|---|---|---|---|
-| App Service Plan | F1 or B1 (TBD) | Canada Central | TBD | TBD (F1: no charge) |
-| Azure SQL Database | Serverless, free offer (TBD) | Canada Central | TBD | TBD |
-| Windows Server 2019 VM | TBD | Canada Central | TBD | TBD |
-| Ubuntu 22.04 VM | TBD | Canada Central | TBD | TBD |
+| App Service Plan | B1, Linux (provisioned) | Canada East | 730 while the plan exists | TBD (check Cost Management) |
+| Azure SQL Database | Serverless, free offer, AutoPause (provisioned) | Canada East | — | No charge within the free limits |
+| Windows Server 2019 VM + 127 GB Standard SSD | `Standard_D2als_v6` | Canada East | 20 (demo) | ≈ 20.33 (estimate above) |
+| Ubuntu 22.04 VM + 30 GB Standard SSD | `Standard_D2als_v6` | Canada East | 20 (demo) | ≈ 6.35 (estimate above) |
 | **Total** | | | | **TBD** |
 
 ## Actual spend

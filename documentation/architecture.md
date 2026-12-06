@@ -2,8 +2,9 @@
 
 > **Status:** both websites run locally (Phases 2 and 3) and under gunicorn with CI verified
 > on GitHub (Phase 4, complete), with SQLite for registrations. Azure SQL support and the
-> deployment packages are prepared and tested locally (Phase 5 preparation). All Azure
-> components below are **planned** and have not been created or deployed.
+> deployment packages are prepared and tested locally (Phase 5 preparation). The instructor
+> VM templates are prepared and validated locally (Phase 7). Azure components below are
+> **planned** unless the implementation log records them as deployed.
 
 ## Data paths
 
@@ -35,7 +36,7 @@ workstream of that project: **websites, Azure SQL and the instructor VM template
                     Internet (HTTPS only)
                            │
           ┌────────────────┴────────────────┐
-          │  App Service Plan: asp-wit-web   │  (Linux, Canada Central)
+          │  App Service Plan: asp-wit-web   │  (Linux B1, Canada East)
           │  ┌──────────────────────────┐    │
           │  │ app-wit-information-ll26 │────┼──► link (REGISTRATION_APP_URL)
           │  └──────────────────────────┘    │          │
@@ -51,8 +52,18 @@ workstream of that project: **websites, Azure SQL and the instructor VM template
                                           └─────────────────────────────┘
 
   rg-wit-instructor
-    template-wit-win2019 ──► vm-wit-win2019   (Windows Server 2019)
-    template-wit-ubuntu  ──► vm-wit-ubuntu    (Ubuntu Server 22.04 LTS)
+  (Canada East)
+    template-wit-win2019 ──► vm-wit-win2019   (Windows Server 2019 Datacenter)
+    template-wit-ubuntu  ──► vm-wit-ubuntu    (Ubuntu Server 22.04 LTS, SSH keys only)
+    each VM: NIC in the shared snet-instructor, private IP only (no public IP,
+             no inbound RDP/SSH), Standard SSD, Trusted Launch,
+             Standard_D2als_v6 by default, optional auto-shutdown
+
+  rg-wit-network (Canada East)
+  vnet-wit-main 10.100.0.0/16 (WIT V4 group report; shared, not created by the VM templates)
+    GatewaySubnet 10.100.0.0/27 · snet-web 10.100.1.0/24 · snet-database 10.100.2.0/24
+    snet-management 10.100.3.0/24 · snet-private-endpoints 10.100.4.0/24
+    snet-instructor 10.100.5.0/24 + nsg-wit-instructor  ◄── instructor VM NICs
     Azure Policy: allowed images only
     sg-wit-it-instructors: scoped deployment rights
 ```

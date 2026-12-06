@@ -109,6 +109,15 @@ The development database was unchanged by all test runs (SHA-256 compared before
 | R-03 | GitHub Actions on pull request #4 (2026-12-04 UTC, run 47280868859) | All five jobs pass | Pass: 27 + 180 + 33 + 21; lint, format, design sync and pip-audit clean; CI-built ZIP SHA-256 identical to the local archives |
 | P-03 | Each ZIP extracted into a fresh virtual environment with only its `requirements.txt`, started with the Azure startup command | `/health` 200 (and `/health/ready` 200 for registration) | Pass (manual, 2026-12-04): information app without SQLAlchemy/pyodbc installed; with `WEBSITE_SITE_NAME` and no link setting it refuses to start; registration with Azure SQL settings on the Mac stops at startup with a clear `ImportError` (no unixODBC), never falling back to SQLite |
 
+## Phase 7 (local): instructor VM templates, 2026-12-06
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| T-05 | `validate_arm_templates.py`: JSON, schema, expressions, parameter/variable references, dependsOn, no public IP, no inbound allow rule, tags, Standard SSD, Canada East, secure parameters, SSH keys only (Ubuntu), Windows Server 2019 only, shared subnet only (no VNet/subnet/NSG resources, NIC uses `subnetId` without default), distinct default VM and NIC names, unmodified originals (SHA-256), example parameter files without secrets | Both templates OK; the Microsoft originals fail the project rules; deliberate violations are reported | Pass (36 tests in `tests/tools/test_validate_arm_templates.py`) |
+| T-06 | Property names (including values held in variables) against Microsoft's published ARM schemas (Compute/Network 2024-07-01, DevTestLab 2018-09-15) | No unknown property | Pass (one-off check; only the deployment keywords `dependsOn` and `condition` are outside these schemas) |
+| T-07 | Images and sizes in Canada East (read-only CLI queries) | Images exist (Gen2, Trusted Launch); default size deployable | Pass: images exist; default `Standard_D2als_v6` not restricted, family quota 10 vCPUs. `Standard_B2s`/`Standard_B1s` are restricted for the subscription (kept as allowed values) |
+| R-04 | Local run after the Phase 7 changes (2026-12-06) | All suites, Ruff, design sync, pip-audit pass | Pass (after the shared-network revision): information 27, registration 180, tooling 69, integration 21 (297); Ruff and format clean (59 files); design sync; pip-audit clean (3 files); template validator OK; secret scan clean |
+
 ## Browser checks: informational website (Phase 2, 2026-12-03)
 
 Method: local server in Chrome via browser automation. Exact widths were rendered in
@@ -203,4 +212,11 @@ Not available on the test machine: Firefox (not installed) and Safari automation
 | A-08 | Unapproved image deployment | Denied by Azure Policy | Pending |
 | A-09 | `business.instructor01` attempts deployment | Denied (no RBAC permission) | Pending |
 | A-10 | Required tags present on all resources | Project/Department/Environment/CostCenter set | Pending |
+| A-10a | Template Specs `template-wit-win2019` and `template-wit-ubuntu` version 1.0 published in `rg-wit-instructor` (deployment guide 8.2) | Both listed; template shows `metadata.source` | Pending |
+| A-10b | Deployed VMs: private IP in `10.100.5.0/24`; no public IP; effective rules from `nsg-wit-instructor` without inbound allow rule | As expected | Pending |
+| A-10c | Ubuntu: password authentication disabled (Run Command: `sshd -T`) | `passwordauthentication no` | Pending |
+| A-10d | Optional auto-shutdown (`autoShutdownEnabled` = `true`, after `Microsoft.DevTestLab` is registered) | Schedule enabled, 19:00 Mountain time; off by default otherwise | Pending |
+| A-10e | Second deployment with another `vmName` in `rg-wit-instructor` | Succeeds in the same `snet-instructor` with its own NIC | Pending |
+| A-10f | Delete one instructor VM | Its NIC and OS disk are removed; `vnet-wit-main`, `snet-instructor` and `nsg-wit-instructor` are unchanged | Pending |
+| A-10g | Shared network created in the portal (deployment guide 8.2) | `vnet-wit-main` `10.100.0.0/16` with the report's subnets and `snet-instructor` `10.100.5.0/24` + `nsg-wit-instructor` | Pending |
 | A-11 | SQL point-in-time restore (representative) | Database restored to new name | Pending |

@@ -14,6 +14,7 @@ ignore = []
 known-first-party = [
   "app", "config", "content", "database", "forms", "models", "security", "services",
   "harness", "inspect_sqlite", "migrate_sqlite_submission_key", "package_app", "support",
+  "validate_arm_templates",
 ]
 
 [tool.ruff.lint.per-file-ignores]

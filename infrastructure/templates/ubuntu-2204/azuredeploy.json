@@ -1,0 +1,293 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "WIT instructor VM: Ubuntu Server 22.04 LTS in the shared instructor subnet (snet-instructor in vnet-wit-main) with SSH public-key authentication only, no public IP address and no inbound SSH from the internet.",
+    "source": {
+      "name": "Azure Quickstart Templates: vm-simple-linux",
+      "repository": "https://github.com/Azure/azure-quickstart-templates",
+      "path": "quickstarts/microsoft.compute/vm-simple-linux/azuredeploy.json",
+      "commit": "39628293ee6cc2833293c09ff1a19129916dedb6",
+      "license": "MIT License, Copyright (c) 2015 Microsoft Azure. See infrastructure/templates/THIRD-PARTY-NOTICES.md"
+    },
+    "modifications": "Customized for the WIT Cloud Transformation project. Every change is listed in documentation/template-changes.md; the unmodified original is azuredeploy.original.json."
+  },
+  "parameters": {
+    "vmName": {
+      "type": "string",
+      "defaultValue": "vm-wit-ubuntu",
+      "minLength": 1,
+      "maxLength": 64,
+      "metadata": {
+        "description": "Name of the virtual machine (also its host name). The network interface and OS disk are named after it, so each instructor deployment in the same resource group needs a different name, for example vm-wit-ubuntu-02."
+      }
+    },
+    "adminUsername": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "metadata": {
+        "description": "Administrator user name, entered at deployment time. Azure rejects reserved names such as root and admin."
+      }
+    },
+    "adminPublicKey": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "SSH public key for the administrator (the contents of a .pub file, for example ssh-ed25519 AAAA... or ssh-rsa AAAA...). Never paste a private key. Password authentication is disabled."
+      }
+    },
+    "vmSize": {
+      "type": "string",
+      "defaultValue": "Standard_D2als_v6",
+      "allowedValues": [
+        "Standard_B1s",
+        "Standard_B2ats_v2",
+        "Standard_B2als_v2",
+        "Standard_D2als_v6"
+      ],
+      "metadata": {
+        "description": "Approved small VM sizes. Default Standard_D2als_v6 (2 vCPUs, 4 GB, NVMe): available to the demonstration subscription in Canada East. Standard_B1s (originally proposed) and the B-series v2 sizes need a size-access or quota request first (see documentation/template-changes.md)."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "canadaeast",
+      "metadata": {
+        "description": "Region for the VM and its network interface. Defaults to Canada East, the demonstration region of rg-wit-instructor and vnet-wit-main (rg-wit-network); it must be the region of vnet-wit-main."
+      }
+    },
+    "subnetId": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "Resource ID of the existing shared instructor subnet snet-instructor in vnet-wit-main, for example /subscriptions/<subscription-id>/resourceGroups/rg-wit-network/providers/Microsoft.Network/virtualNetworks/vnet-wit-main/subnets/snet-instructor. The template only attaches the VM's network interface to it and never creates, changes or deletes the network. The VNet must be in the same region as the location parameter."
+      }
+    },
+    "networkInterfaceName": {
+      "type": "string",
+      "defaultValue": "[format('{0}-nic', parameters('vmName'))]",
+      "metadata": {
+        "description": "Name of the VM's network interface. Defaults to <vmName>-nic. It is the only network resource the template creates."
+      }
+    },
+    "securityType": {
+      "type": "string",
+      "defaultValue": "TrustedLaunch",
+      "allowedValues": [
+        "Standard",
+        "TrustedLaunch"
+      ],
+      "metadata": {
+        "description": "Security type of the VM. TrustedLaunch enables Secure Boot and a virtual TPM."
+      }
+    },
+    "autoShutdownEnabled": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Optional: set to true to stop (deallocate) the VM every day at autoShutdownTime. Off by default because the schedule needs the Microsoft.DevTestLab resource provider to be registered on the subscription."
+      }
+    },
+    "autoShutdownTime": {
+      "type": "string",
+      "defaultValue": "1900",
+      "metadata": {
+        "description": "Daily shutdown time in 24-hour HHmm format."
+      }
+    },
+    "autoShutdownTimeZone": {
+      "type": "string",
+      "defaultValue": "Mountain Standard Time",
+      "metadata": {
+        "description": "Windows time zone ID for the shutdown time (Mountain Standard Time follows Calgary time, including daylight saving time)."
+      }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {
+        "Project": "WIT",
+        "Department": "IT",
+        "Environment": "Demo",
+        "CostCenter": "IT"
+      },
+      "metadata": {
+        "description": "Tags applied to every resource this template creates."
+      }
+    }
+  },
+  "variables": {
+    "imageReference": {
+      "publisher": "Canonical",
+      "offer": "0001-com-ubuntu-server-jammy",
+      "sku": "22_04-lts-gen2",
+      "version": "latest"
+    },
+    "nvmeOnlySizes": [
+      "Standard_D2als_v6"
+    ],
+    "osDiskName": "[format('{0}-osdisk', parameters('vmName'))]",
+    "linuxConfiguration": {
+      "disablePasswordAuthentication": true,
+      "provisionVMAgent": true,
+      "ssh": {
+        "publicKeys": [
+          {
+            "path": "[format('/home/{0}/.ssh/authorized_keys', parameters('adminUsername'))]",
+            "keyData": "[parameters('adminPublicKey')]"
+          }
+        ]
+      }
+    },
+    "securityProfileJson": {
+      "uefiSettings": {
+        "secureBootEnabled": true,
+        "vTpmEnabled": true
+      },
+      "securityType": "[parameters('securityType')]"
+    },
+    "extensionName": "GuestAttestation",
+    "extensionPublisher": "Microsoft.Azure.Security.LinuxAttestation",
+    "extensionVersion": "1.0",
+    "maaTenantName": "GuestAttestation",
+    "maaEndpoint": "[substring('emptystring', 0, 0)]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/networkInterfaces",
+      "apiVersion": "2024-07-01",
+      "name": "[parameters('networkInterfaceName')]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "properties": {
+        "ipConfigurations": [
+          {
+            "name": "ipconfig1",
+            "properties": {
+              "privateIPAllocationMethod": "Dynamic",
+              "subnet": {
+                "id": "[parameters('subnetId')]"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Compute/virtualMachines",
+      "apiVersion": "2024-07-01",
+      "name": "[parameters('vmName')]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "[parameters('vmSize')]"
+        },
+        "storageProfile": {
+          "imageReference": "[variables('imageReference')]",
+          "osDisk": {
+            "name": "[variables('osDiskName')]",
+            "createOption": "FromImage",
+            "caching": "ReadWrite",
+            "deleteOption": "Delete",
+            "managedDisk": {
+              "storageAccountType": "StandardSSD_LRS"
+            }
+          },
+          "diskControllerType": "[if(contains(variables('nvmeOnlySizes'), parameters('vmSize')), 'NVMe', null())]"
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "[resourceId('Microsoft.Network/networkInterfaces', parameters('networkInterfaceName'))]",
+              "properties": {
+                "deleteOption": "Delete"
+              }
+            }
+          ]
+        },
+        "osProfile": {
+          "computerName": "[parameters('vmName')]",
+          "adminUsername": "[parameters('adminUsername')]",
+          "linuxConfiguration": "[variables('linuxConfiguration')]"
+        },
+        "diagnosticsProfile": {
+          "bootDiagnostics": {
+            "enabled": true
+          }
+        },
+        "securityProfile": "[if(equals(parameters('securityType'), 'TrustedLaunch'), variables('securityProfileJson'), null())]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkInterfaces', parameters('networkInterfaceName'))]"
+      ]
+    },
+    {
+      "condition": "[and(and(equals(parameters('securityType'), 'TrustedLaunch'), variables('securityProfileJson').uefiSettings.secureBootEnabled), variables('securityProfileJson').uefiSettings.vTpmEnabled)]",
+      "type": "Microsoft.Compute/virtualMachines/extensions",
+      "apiVersion": "2024-07-01",
+      "name": "[format('{0}/{1}', parameters('vmName'), variables('extensionName'))]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "properties": {
+        "publisher": "[variables('extensionPublisher')]",
+        "type": "[variables('extensionName')]",
+        "typeHandlerVersion": "[variables('extensionVersion')]",
+        "autoUpgradeMinorVersion": true,
+        "enableAutomaticUpgrade": true,
+        "settings": {
+          "AttestationConfig": {
+            "MaaSettings": {
+              "maaEndpoint": "[variables('maaEndpoint')]",
+              "maaTenantName": "[variables('maaTenantName')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+      ]
+    },
+    {
+      "condition": "[parameters('autoShutdownEnabled')]",
+      "type": "Microsoft.DevTestLab/schedules",
+      "apiVersion": "2018-09-15",
+      "name": "[format('shutdown-computevm-{0}', parameters('vmName'))]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "properties": {
+        "status": "Enabled",
+        "taskType": "ComputeVmShutdownTask",
+        "dailyRecurrence": {
+          "time": "[parameters('autoShutdownTime')]"
+        },
+        "timeZoneId": "[parameters('autoShutdownTimeZone')]",
+        "targetResourceId": "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]",
+        "notificationSettings": {
+          "status": "Disabled"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "vmName": {
+      "type": "string",
+      "value": "[parameters('vmName')]"
+    },
+    "vmResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Compute/virtualMachines', parameters('vmName'))]"
+    },
+    "privateIPAddress": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Network/networkInterfaces', parameters('networkInterfaceName')), '2024-07-01').ipConfigurations[0].properties.privateIPAddress]"
+    },
+    "adminUsername": {
+      "type": "string",
+      "value": "[parameters('adminUsername')]"
+    }
+  }
+}
