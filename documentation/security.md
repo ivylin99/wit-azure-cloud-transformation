@@ -145,5 +145,8 @@ the old session cookie (one row, original reference shown).
 | `SECRET_KEY` generated and set without being printed; never committed | Planned (runbook prepared) |
 | Allowed-images policy for instructor VMs | Planned |
 | RBAC scoped to `rg-wit-instructor` for `sg-wit-it-instructors` | Planned |
-| No public RDP/SSH exposure on instructor VMs | Planned |
-| SSH key authentication only for Ubuntu | Planned |
+| No public RDP/SSH exposure on instructor VMs: no public IP; VMs in the shared `snet-instructor` behind `nsg-wit-instructor` (no inbound allow rule, explicit internet deny for 22/3389) | Templates validated locally; network and NSG not yet created |
+| VM templates cannot change the shared network: they create no VNet, subnet or NSG and only reference `snet-instructor` by `subnetId` | In the templates, tested locally |
+| SSH key authentication only for Ubuntu (`disablePasswordAuthentication`, no password parameter) | In the template, validated locally; not yet deployed |
+| Windows admin password as a `securestring` parameter without default; no credentials or private keys in the repository or parameter files | In the template, validated locally |
+| Trusted Launch (Secure Boot, vTPM) and Guest Attestation on instructor VMs; managed boot diagnostics without a storage account | In the templates, validated locally; not yet deployed |

@@ -54,7 +54,21 @@ counts and file names are printed. Alternative: stop the app, move the old file 
 let the app create a new, empty database on its next start. The Azure SQL database is
 created new from `database/azure-sql-schema.sql`; nothing is migrated there.
 
-All four scripts use only the Python standard library and are tested in `tests/tools/`.
+The SQLite and packaging scripts above use only the Python standard library and are tested in `tests/tools/`.
+
+## `validate_arm_templates.py` (in use)
+
+Offline checks of the instructor VM templates in `infrastructure/templates/` (no Azure
+access): JSON and template schema, balanced expressions, declared and used parameters and
+variables, `dependsOn` targets, and the project rules (no public IP, no inbound allow rule,
+required tags, Standard SSD, Canada East, secure parameters, SSH keys only for Ubuntu,
+Windows Server 2019 only, non-overlapping address spaces, unmodified Microsoft originals,
+example parameter files without secrets). Exit code 1 on any problem. It does not replace
+Azure's own validation at publish and deployment time.
+
+```bash
+python scripts/validate_arm_templates.py
+```
 
 ## Azure CLI helpers (planned)
 

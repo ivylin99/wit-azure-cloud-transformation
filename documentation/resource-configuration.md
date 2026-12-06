@@ -1,14 +1,16 @@
 # Resource Configuration
 
-> **Status:** proposed. No resources have been created. Globally unique names
-> (marked †) are proposed until their availability is verified at deployment.
+> **Status (read-only inventory, 2026-12-06):** `rg-wit-academic` and its resources below are
+> provisioned in Canada East (verification not yet recorded); `rg-wit-instructor` exists and
+> is empty; `rg-wit-network`, `vnet-wit-main`, `nsg-wit-instructor` and the instructor VMs do
+> not exist yet.
 
 ## General
 
 | Setting | Value |
 |---|---|
-| Primary region | Canada Central |
-| Secondary region | Canada East |
+| Demonstration region | **Canada East** (all demonstration resources) |
+| Proposed production design | Primary region Canada Central, secondary Canada East (group report; unchanged) |
 | Implementation subscription | Personal Azure Pay-As-You-Go subscription (academic demonstration only; no credit or spending limit, so a budget with alerts is created first: [cost-management.md](cost-management.md)) |
 | Production design | Proposed WIT production subscription architecture, unchanged; the personal demonstration subscription does not replace it |
 | Currency | CAD |
@@ -93,18 +95,59 @@ rather than assumed. Nothing in the code hard-codes an Azure host name.
 - Windows Server 2019 (Datacenter)
 - Ubuntu Server 22.04 LTS
 
-## SKU decisions (pending)
+## Instructor VM configuration (Phase 7, templates prepared, not deployed)
+
+Templates: [`infrastructure/templates/`](../infrastructure/templates/); changes and checks:
+[template-changes.md](template-changes.md). Resource group `rg-wit-instructor` (Canada East,
+IT tags) exists and is empty.
+
+| Setting | Windows (`template-wit-win2019`) | Ubuntu (`template-wit-ubuntu`) |
+|---|---|---|
+| VM (default name) | `vm-wit-win2019` | `vm-wit-ubuntu` |
+| Image | `MicrosoftWindowsServer` / `WindowsServer` / `2019-datacenter-gensecond` (or `2019-datacenter-smalldisk-g2`), latest | `Canonical` / `0001-com-ubuntu-server-jammy` / `22_04-lts-gen2`, latest |
+| Default size | `Standard_D2als_v6` (also allowed: `Standard_B2s`, `Standard_B2als_v2`, `Standard_B2s_v2`, which need a request first) | `Standard_D2als_v6` (also allowed: `Standard_B1s`, `Standard_B2ats_v2`, `Standard_B2als_v2`, which need a request first) |
+| Sign-in | Local admin, password entered at deployment (secure parameter) | SSH public key only; password authentication disabled |
+| OS disk | `<vmName>-osdisk`, Standard SSD (`StandardSSD_LRS`), deleted with the VM | Same |
+| Network | NIC `<vmName>-nic` in the existing shared subnet `snet-instructor` (parameter `subnetId`); the template creates no VNet, subnet or NSG | Same |
+| Public IP / inbound | None; the shared `nsg-wit-instructor` denies RDP/SSH from the internet and has no allow rule | Same |
+| Security | Trusted Launch (Secure Boot, vTPM), Guest Attestation, managed boot diagnostics | Same |
+| Auto-shutdown | Optional, off by default (`autoShutdownEnabled`); when on: `shutdown-computevm-<vmName>`, 19:00 Mountain Standard Time (needs `Microsoft.DevTestLab`) | Same |
+| Region | Canada East (`canadaeast`); must match the region of `vnet-wit-main` | Same |
+
+### Shared network (WIT V4 group report, extended with the instructor subnet)
+
+Not created yet (read-only check, 2026-12-06). Created once in the portal:
+[deployment guide 8.2](deployment-guide.md#82-shared-network-vnet-wit-main-and-snet-instructor-in-the-portal).
+
+| Resource | Value |
+|---|---|
+| Virtual network | `vnet-wit-main`, `10.100.0.0/16`, in **`rg-wit-network`** (group report; not `rg-wit-instructor`), **Canada East** |
+| Subnets (group report) | `GatewaySubnet` `10.100.0.0/27`, `snet-web` `10.100.1.0/24`, `snet-database` `10.100.2.0/24`, `snet-management` `10.100.3.0/24`, `snet-private-endpoints` `10.100.4.0/24` |
+| Instructor subnet (new) | **`snet-instructor` `10.100.5.0/24`**, NSG `nsg-wit-instructor`, private subnet off (outbound only through default outbound access), no NAT gateway or route table |
+| `nsg-wit-instructor` | Default rules plus `Deny-Internet-RDP-SSH-Inbound` (priority 4000, `Internet` → 22, 3389, Deny); no allow rule |
+| Optional | `CanNotDelete` lock on `vnet-wit-main` (approval needed) |
+
+## SKU decisions
 
 | Resource | Decision |
 |---|---|
-| App Service Plan | Pending approval: Free (F1) if its limits are acceptable for the demonstration, otherwise Basic (B1); see `cost-management.md` |
-| Azure SQL Database | Pending approval: free offer (serverless, auto-pause) if available; otherwise the cheapest priced option |
-| Instructor VMs | Pending: smallest available B-series size; auto-shutdown enabled |
+| App Service Plan | **B1 (Basic), Linux**, as provisioned (billed hourly while the plan exists) |
+| Azure SQL Database | **Serverless General Purpose (GP_S_Gen5) with the free offer**, exhaustion behaviour **AutoPause**, as provisioned |
+| Instructor VMs | Default **`Standard_D2als_v6`** for both templates, subject to the price confirmation in [cost-management.md](cost-management.md#instructor-vm-estimate-standard_d2als_v6-canada-east). The originally proposed `Standard_B2s` / `Standard_B1s` are restricted for the subscription in Canada East. Auto-shutdown optional (off by default) |
 
 ## Actual deployed names
 
-Record the final names here after deployment.
+Read-only inventory (`az resource list`), 2026-12-06. "Provisioned" means the resource
+exists; functional verification is recorded in the testing checklist.
 
-| Proposed | Actual | Date verified |
-|---|---|---|
-| | | |
+| Proposed | Actual | Region | State |
+|---|---|---|---|
+| `rg-wit-academic` | `rg-wit-academic` | Canada East | Provisioned |
+| `asp-wit-web` | `asp-wit-web` (B1, Linux) | Canada East | Provisioned |
+| `app-wit-information-ll26` † | `app-wit-information-ll26` | Canada East | Running, HTTPS only, Python 3.13 |
+| `app-wit-registration-ll26` † | `app-wit-registration-ll26` | Canada East | Running, HTTPS only, Python 3.13 |
+| `sql-wit-registration-ll26` † | `sql-wit-registration-ll26` | Canada East | Provisioned |
+| `sqldb-wit-registration` | `sqldb-wit-registration` (GP_S_Gen5, free offer, AutoPause) | Canada East | Provisioned (paused at the time of the check) |
+| `rg-wit-instructor` | `rg-wit-instructor` (IT tags) | Canada East | Provisioned, empty |
+| `rg-wit-network`, `vnet-wit-main`, `nsg-wit-instructor` | — | Canada East (planned) | Not created |
+| `vm-wit-win2019`, `vm-wit-ubuntu`, Template Specs | — | Canada East (planned) | Not created |

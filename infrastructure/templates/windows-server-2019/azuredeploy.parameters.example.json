@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "vmName": {
+      "value": "vm-wit-win2019"
+    },
+    "adminUsername": {
+      "value": "<admin-username>"
+    },
+    "vmSize": {
+      "value": "Standard_D2als_v6"
+    },
+    "location": {
+      "value": "canadaeast"
+    },
+    "subnetId": {
+      "value": "/subscriptions/<subscription-id>/resourceGroups/rg-wit-network/providers/Microsoft.Network/virtualNetworks/vnet-wit-main/subnets/snet-instructor"
+    }
+  }
+}

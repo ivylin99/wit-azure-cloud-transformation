@@ -1,8 +1,9 @@
 # CI and Deployment Readiness (Phase 4)
 
 > **Status:** implemented, verified locally and passing on GitHub Actions (first run
-> 2026-12-04 UTC, all five jobs successful). **No Azure resources exist and nothing is
-> deployed.**
+> 2026-12-04 UTC, all five jobs successful). Azure resources were later provisioned by the
+> owner in Canada East; their verification is tracked in the deployment guide and the testing
+> checklist, not here.
 >
 > **Phase 5 preparation (local, not yet in CI on GitHub):** Azure SQL connection settings,
 > `pyodbc`, database-level duplicate protection, `/health/ready` and named ZIP archives were

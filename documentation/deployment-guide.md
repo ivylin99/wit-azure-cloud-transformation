@@ -1,9 +1,11 @@
 # Deployment Guide
 
-> **Status:** runbook prepared, **not executed**. No Azure resource exists and nothing has
-> been deployed. Packages, configuration and tests are verified **locally only**; every
-> Azure step below still has to be carried out and verified in Azure.
-> Do not run a step that creates a resource until its SKU and cost have been approved.
+> **Status (2026-12-06):** runbook prepared. A read-only inventory shows that the owner has
+> provisioned, in Canada East, `rg-wit-academic` with App Service Plan `asp-wit-web` (**B1**), the web apps `app-wit-information-ll26` and `app-wit-registration-ll26` (running, HTTPS only, Python 3.13), SQL server `sql-wit-registration-ll26` and the serverless database `sqldb-wit-registration` (free offer, AutoPause), plus the empty `rg-wit-instructor`. Their verification (tests A-00 to A-05e in
+> [testing-checklist.md](testing-checklist.md)) is not yet recorded, so no Azure step is
+> described as verified here. `rg-wit-network`, `vnet-wit-main` and the instructor VMs do
+> not exist yet. Do not run a step that creates a resource until its SKU and cost have been
+> approved.
 
 Contents:
 [1 Local development](#1-local-development) ·
@@ -133,7 +135,7 @@ Shell variables used below (placeholders; the names are the proposed ones from
 
 ```bash
 RG=rg-wit-academic
-LOCATION=canadacentral
+LOCATION=canadaeast   # demonstration region (resources were provisioned in Canada East)
 PLAN=asp-wit-web
 INFO_APP=app-wit-information-ll26
 TAGS="Project=WIT Department=AcademicServices Environment=Demo CostCenter=ACADEMIC"
@@ -146,7 +148,7 @@ TAGS="Project=WIT Department=AcademicServices Environment=Demo CostCenter=ACADEM
    `az account show --query "{name:name, state:state}" -o table` and confirm that it is the
    Pay-As-You-Go subscription (`az account set --subscription "<name>"` if not). Check that
    your role on the subscription is Owner or Contributor and whether any Azure Policy
-   restricts regions: `az policy assignment list -o table`; Canada Central must be allowed.
+   restricts regions: `az policy assignment list -o table`; Canada East (the demonstration region) must be allowed.
    Pay-As-You-Go has **no credit or spending limit**: before creating any resource, create a
    **budget with email alerts** in the portal (Cost Management → Budgets, scope: the
    subscription), as described in [cost-management.md](cost-management.md). A budget only
@@ -396,11 +398,191 @@ decision:
 
 ## 8. Instructor templates (Phase 7)
 
-1. Create `rg-wit-instructor` with IT tags
-2. Publish `template-wit-win2019` and `template-wit-ubuntu` as Template Specs
-3. Assign an allowed-images policy at the instructor resource group
-4. Grant `sg-wit-it-instructors` narrowly scoped deployment rights
-5. Run tests A-06 to A-10
+Templates: [`infrastructure/templates/`](../infrastructure/templates/). Changes from the
+Microsoft originals, validation results and open points:
+[template-changes.md](template-changes.md).
+
+**Status (2026-12-06):** `rg-wit-instructor` exists in Canada East with the IT tags
+(created by the project owner) and contains no resources. `rg-wit-network`, `vnet-wit-main` and
+`nsg-wit-instructor` do not exist yet. The templates are validated locally only; nothing
+below has been executed.
+
+The VM templates do **not** create networks. Each VM's network interface joins the shared
+subnet `snet-instructor` (`10.100.5.0/24`) of `vnet-wit-main` (`10.100.0.0/16`, WIT V4
+group report), protected by `nsg-wit-instructor`. The subnet is passed to the template as
+its resource ID (`subnetId`).
+
+### 8.1 Before publishing or deploying
+
+1. **Validate locally:** `python scripts/validate_arm_templates.py` must print `OK` for
+   both templates and for the pair.
+2. **Region: Canada East** for the demonstration: `rg-wit-instructor`, `rg-wit-network`,
+   `vnet-wit-main` and the VMs (a VM's network interface must be in the same region as its
+   VNet). The templates default to `canadaeast`.
+3. **Resource providers:** `Microsoft.Compute` and `Microsoft.Network` are registered.
+   Auto-shutdown is **off by default** (`autoShutdownEnabled` = `false`), so no other
+   provider is needed. To use it, set `autoShutdownEnabled` = `true`; the schedule needs
+   `Microsoft.DevTestLab`, which was **NotRegistered** on 2026-12-06 (**Subscriptions →
+   (subscription) → Resource providers**; registering is a subscription setting, approval
+   needed). Without the schedule, stop (deallocate) the VMs by hand after use.
+4. **VM size:** default `Standard_D2als_v6` for both templates (not restricted; family
+   quota 10 vCPUs in Canada East; both VMs need 4). The originally proposed
+   `Standard_B2s` / `Standard_B1s` are **not available** to this subscription in Canada East
+   ([template-changes.md](template-changes.md#image-size-and-quota-checks-read-only-2026-12-06)).
+   Re-check just before deploying: `az vm list-skus --location canadaeast --size <size> -o table` (the
+   *Restrictions* column must say `None`) and `az vm list-usage --location canadaeast -o table`.
+5. **Cost:** confirm the estimate in [cost-management.md](cost-management.md#instructor-vm-estimate-standard_d2als_v6-canada-east)
+   (retail list prices: about CAD 0.26/h Windows and 0.13/h Linux for `Standard_D2als_v6`)
+   in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) and get
+   approval before the first deployment. The Template Specs, the VNet, its subnets and the NSG run nothing.
+   Do **not** create a VPN gateway, Azure Bastion, Azure Firewall or DDoS protection: they
+   are billed and not part of this phase.
+
+### 8.2 Shared network: `vnet-wit-main` and `snet-instructor` in the portal
+
+Skip the steps for anything that already exists; first check under **Virtual networks** and
+**Network security groups**.
+
+**Resource group for the network: `rg-wit-network`** (group report; Canada East). Create it
+first if it does not exist (**Resource groups → + Create**, region Canada East, tags
+`Project=WIT`, `Department=IT`, `Environment=Demo`, `CostCenter=IT`). Keep `vnet-wit-main` there, **not** in
+`rg-wit-instructor`: VM deployments then never
+target the network's resource group, and a *complete*-mode deployment in
+`rg-wit-instructor` (which deletes resources not in the template) could not remove it.
+
+**A. Network security group `nsg-wit-instructor`**
+
+1. **Network security groups → + Create.** Resource group: `rg-wit-network`.
+   Name `nsg-wit-instructor`. Region: **Canada East**. Tags:
+   `Project=WIT`, `Department=IT`, `Environment=Demo`, `CostCenter=IT`. **Review + create.**
+2. Open it → **Settings → Inbound security rules → + Add**:
+
+   | Field | Value |
+   |---|---|
+   | Source | Service Tag, `Internet` |
+   | Source port ranges | `*` |
+   | Destination | Any |
+   | Service | Custom |
+   | Destination port ranges | `22,3389` |
+   | Protocol | Any |
+   | Action | **Deny** |
+   | Priority | `4000` |
+   | Name | `Deny-Internet-RDP-SSH-Inbound` |
+
+   Add **no allow rule**. The default rules stay as they are (they allow traffic inside
+   the VNet and deny everything else from outside).
+
+**B. Virtual network `vnet-wit-main` (only if it does not exist)**
+
+1. **Virtual networks → + Create.** Basics: resource group `rg-wit-network`; name
+   `vnet-wit-main`; region **Canada East**. Tags as above.
+2. **Security** tab: leave Azure Bastion, Azure Firewall and DDoS Network Protection
+   **off** (paid services).
+3. **IP addresses** tab: set the IPv4 address space to `10.100.0.0/16`. Delete the
+   suggested `default` subnet. Add the group report's subnets (empty subnets cost
+   nothing): `GatewaySubnet` `10.100.0.0/27` (name exactly as written; choose the *Virtual
+   Network Gateway* purpose if asked; no gateway is created), `snet-web` `10.100.1.0/24`,
+   `snet-database` `10.100.2.0/24`, `snet-management` `10.100.3.0/24`,
+   `snet-private-endpoints` `10.100.4.0/24`, and `snet-instructor` as in C below.
+4. **Review + create**, then **Create**.
+
+**C. Subnet `snet-instructor`** (on an existing `vnet-wit-main`: open it →
+**Settings → Subnets → + Subnet**)
+
+| Field | Value |
+|---|---|
+| Name | `snet-instructor` |
+| Starting address / size | `10.100.5.0`, `/24` (256 addresses); must not overlap another subnet |
+| Network security group | `nsg-wit-instructor` |
+| Enable private subnet (no default outbound access) | **Off** for the demonstration, so Windows activation, updates and guest attestation can reach the internet outbound (no public IP, no inbound). On requires a NAT gateway or firewall (paid) for that |
+| NAT gateway, route table, service endpoints, delegation | None |
+
+Save. Check that the subnet shows `nsg-wit-instructor` and `10.100.5.0/24`.
+
+**D. Copy the subnet's resource ID** for the templates' `subnetId` parameter: open
+`snet-instructor` and copy its **Subnet ID** (or **JSON View** → `id`), or run
+`az network vnet subnet show -g rg-wit-network --vnet-name vnet-wit-main -n snet-instructor --query id -o tsv`.
+It has the form
+`/subscriptions/<subscription-id>/resourceGroups/rg-wit-network/providers/Microsoft.Network/virtualNetworks/vnet-wit-main/subnets/snet-instructor`.
+It contains the subscription ID: paste it into the deployment form, but **never commit it**
+(use `azuredeploy.parameters.local.json`, which Git ignores, for a local parameter file).
+
+**E. Optional protection (approval needed):** a `CanNotDelete` lock on `vnet-wit-main`
+(**Settings → Locks → + Add**) prevents anyone from deleting the shared network by mistake.
+It does not affect VM deployments or deletions.
+
+**Why VM deployments cannot change the network:** the templates contain only the VM, its
+NIC, the Guest Attestation extension and the shutdown schedule (checked by
+`validate_arm_templates.py` and the tests). A deployment changes only resources declared in
+the template, and deleting a VM deletes only its own NIC and OS disk (`deleteOption:
+Delete`). The subnet and the NSG are referenced, never declared. Deploy in the default
+**Incremental** mode only.
+
+### 8.3 Publish the Template Specs in the Azure portal
+
+Repeat for both templates:
+
+| Field | Windows | Ubuntu |
+|---|---|---|
+| Name | `template-wit-win2019` | `template-wit-ubuntu` |
+| Template file | `infrastructure/templates/windows-server-2019/azuredeploy.json` | `infrastructure/templates/ubuntu-2204/azuredeploy.json` |
+| Description | Windows Server 2019 Datacenter instructor VM in snet-instructor, no public IP | Ubuntu Server 22.04 LTS instructor VM in snet-instructor, SSH keys only, no public IP |
+
+1. In the portal search bar, open **Template specs** and select **+ Create**.
+2. **Basics:** your subscription; resource group **`rg-wit-instructor`**; the name from the
+   table; location **Canada East**; version **`1.0`**; the description from the table.
+3. **Edit template:** select **Import template** and upload the template file from the
+   table, or replace the editor's contents with the file's contents. Upload
+   `azuredeploy.json` only, **never** `azuredeploy.original.json` or a parameter file.
+   The editor must show no errors.
+4. **Tags:** `Project=WIT`, `Department=IT`, `Environment=Demo`, `CostCenter=IT`.
+5. **Review + create**, then **Create**.
+6. Check: open the Template Spec → **Versions** → `1.0` → **View template**. The
+   `metadata.source` block must be present, and the only network resource must be
+   `Microsoft.Network/networkInterfaces` (no public IP, VNet or NSG).
+
+Versions cannot be edited. When a template changes: update the file in the repository, run
+the validation, then select **Create new version** on the Template Spec (for example
+`1.1`), and record the version in [template-changes.md](template-changes.md).
+
+### 8.4 Deploy a VM from a Template Spec (later, separate approval)
+
+Deploying creates billed resources. Do it only after the decisions in 8.1 and once
+`snet-instructor` exists.
+
+1. Open the Template Spec → **Deploy** (select the version).
+2. Resource group **`rg-wit-instructor`**. Parameters:
+   - `vmName`: keep the default for the first VM; use a new name, for example
+     `vm-wit-win2019-02`, for every additional VM (the NIC and disk names follow it)
+   - `subnetId`: the resource ID copied in 8.2 D
+   - `location`: the region of `vnet-wit-main`
+   - `adminUsername`: a new name (not `admin`, `administrator` or `root`)
+   - Windows `adminPassword`: typed in the secure field, never saved in a file
+   - Ubuntu `adminPublicKey`: the contents of your **`.pub`** file only, for example from
+     `ssh-keygen -t ed25519 -f ~/.ssh/wit-instructor` → `~/.ssh/wit-instructor.pub`
+   - `vmSize`: the approved size from 8.1
+3. **Review + create**. Azure validates the template and the parameters here.
+4. Verify (tests A-06, A-07, A-10 and A-10a to A-10f in [testing-checklist.md](testing-checklist.md)):
+   - VM → **Networking**: private IP in `10.100.5.0/24`; no public IP; effective rules come
+     from `nsg-wit-instructor` (no inbound allow rule)
+   - VM → **Operations → Run command**: `RunPowerShellScript` with `hostname` (Windows) or
+     `RunShellScript` with `hostnamectl; sudo sshd -T | grep -i passwordauthentication`
+     (Ubuntu: must print `passwordauthentication no`)
+   - VM → **Auto-shutdown**: off by default; if `autoShutdownEnabled` = `true`, enabled at
+     19:00 Mountain time
+   - Tags on the VM, NIC and schedule; add the tags to `<vmName>-osdisk` by hand
+5. Stop (deallocate) the VMs when not in use.
+
+Assigning the allowed-images policy and the scoped RBAC role for `sg-wit-it-instructors`
+(including `Microsoft.Network/virtualNetworks/subnets/join/action` on `snet-instructor`)
+are later steps (Phase 9) and need separate approval.
+
+### 8.5 Remove a VM
+
+Delete the VM: its NIC and OS disk are deleted with it (`deleteOption: Delete`). Then
+delete `shutdown-computevm-<vmName>` if it remains. **Do not** delete `vnet-wit-main`,
+its subnets or `nsg-wit-instructor`: they are shared. Check afterwards that `snet-instructor`
+and `nsg-wit-instructor` are unchanged. The Template Specs can stay.
 
 ## 9. Cleanup
 

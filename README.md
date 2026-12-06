@@ -7,13 +7,15 @@ a fictional polytechnic college. This repository holds two independently deploya
 web applications, the registration database design and, in later phases, Azure
 infrastructure automation for instructor virtual machines.
 
-> **Status: Phases 1–4 complete; Phase 5 local release preparation complete. Phase 5 Azure
-> setup and deployment not started.**
+> **Status: Phases 1–4 complete; Phase 5 local release preparation complete. Azure
+> resources for Phases 5 and 6 provisioned in Canada East; their functional verification is
+> not yet recorded here. Phase 7 instructor VM templates validated locally.**
 > Both websites run locally, store registrations in SQLite and are tested under the
 > production server (gunicorn); GitHub Actions CI verifies every push and pull request to
 > `main` and `develop`. Azure SQL support, ZIP deployment packages and a step-by-step Azure
-> runbook are **prepared and tested locally**. **No Azure resources have been created and
-> nothing has been deployed.** Everything described as *planned* below has not been built,
+> runbook are **prepared and tested locally**. **Azure (read-only inventory, 2026-12-06):**
+> `rg-wit-academic` with App Service Plan `asp-wit-web` (**B1**), the web apps `app-wit-information-ll26` and `app-wit-registration-ll26` (running, HTTPS only, Python 3.13), SQL server `sql-wit-registration-ll26` and the serverless database `sqldb-wit-registration` (free offer, AutoPause), plus the empty `rg-wit-instructor`. Azure test results (A-00 to A-05e) are not yet recorded, so nothing on Azure is
+> described as verified. Everything described as *planned* below has not been built,
 > and Azure SQL connectivity has not been verified.
 
 ## Contents
@@ -74,9 +76,9 @@ instructor VM templates, with their security, testing and documentation.
 | Azure SQL connection (pyodbc, ODBC Driver 18, managed identity, encryption) | 🟡 Prepared in code and tested with a stand-in driver; **not verified against Azure** |
 | Azure SQL schema and least-privilege permission scripts | 🟡 Prepared, not executed (checked at DDL level only) |
 | Azure deployment runbook (Phases 5 and 6) | 🟡 Prepared, not executed |
-| Information website on Azure App Service | ⏳ Planned (Phase 5, next step after approval) |
-| Azure SQL and registration website on Azure | ⏳ Planned (Phase 6) |
-| Instructor VM templates and deployments | ⏳ Planned (Phase 7) |
+| Information website on Azure App Service | 🟡 Provisioned (`app-wit-information-ll26`, B1 plan, Canada East); verification not yet recorded |
+| Azure SQL and registration website on Azure | 🟡 Provisioned (`app-wit-registration-ll26`, `sqldb-wit-registration` free offer); verification not yet recorded |
+| Instructor VM templates (Windows Server 2019, Ubuntu 22.04 LTS; shared `snet-instructor` in `vnet-wit-main`, no public IP, SSH keys only for Ubuntu) | 🟡 Prepared and validated locally (Phase 7); not published or deployed |
 | RBAC, Azure Policy, backup and recovery | ⏳ Planned (Phase 9) |
 | Email delivery, admin interface, user authentication, rate limiting | ❌ Not implemented (out of scope so far) |
 
@@ -143,7 +145,7 @@ flowchart LR
 The apps share no code or files at runtime. Each has its own copy of the design-system
 CSS, its own `requirements.txt` and its own tests.
 
-### Planned Azure architecture *(not deployed)*
+### Azure architecture *(provisioned in Canada East; verification pending)*
 
 Registration website on Azure: **Azure App Service → gunicorn → Flask → SQLAlchemy →
 pyodbc → Microsoft ODBC Driver 18 → Azure SQL Database**. The informational website has
@@ -157,7 +159,7 @@ architecture.
 ```mermaid
 flowchart LR
     users([Students and visitors])
-    subgraph rg [Resource group rg-wit-academic · Canada Central · PLANNED]
+    subgraph rg [Resource group rg-wit-academic · Canada East · PROVISIONED]
         subgraph plan [App Service Plan asp-wit-web · Linux · built-in Python 3.13]
             subgraph infoapp [Web app: informational website]
                 ig["gunicorn"] --> iflask["Flask"]
@@ -263,7 +265,7 @@ WIT-Cloud-Project/
 ├── database/             SQLite and Azure SQL schema scripts, app permission script
 ├── tests/                Repository-level tests: gunicorn integration and tooling scripts
 ├── .github/workflows/    GitHub Actions CI (ci.yml)
-├── arm-templates/        Instructor VM templates (planned)
+├── infrastructure/templates/  Instructor VM ARM templates (Microsoft originals kept unmodified)
 ├── scripts/              Design sync, ZIP packaging, SQLite inspection and migration
 ├── documentation/        Architecture, design, security, testing, deployment, cost
 ├── evidence/             Sanitized evidence (raw captures stay local and git-ignored)
@@ -466,6 +468,7 @@ Run each app's unit tests from its own folder, because both apps have a module n
 (cd information-app && pytest)
 (cd registration-app && pytest)
 pytest tests/tools tests/integration      # scripts, packaging and gunicorn integration tests
+python scripts/validate_arm_templates.py  # offline checks of the instructor VM templates
 ruff check .
 ruff format --check .
 python scripts/sync_design_tokens.py --check
@@ -492,6 +495,11 @@ command: `/health`, pages, static files and, for registration, `/health/ready` a
 | `build/wit-registration.zip` | 21 | 35,217 bytes | `40517ce390aada26a49756594b59bf02f7a9c1811948d5e7cb43467c209c0541` |
 
 These are locally verified packages, **not** Azure-verified deployments.
+
+**Phase 7 local results (2026-12-06):** information 27, registration 180, tooling **69**
+(including 36 new instructor-template tests) and gunicorn integration 21 passed, **297 in
+total**; Ruff, format, design sync and pip-audit clean; `validate_arm_templates.py` OK for
+both templates. Not yet run in GitHub Actions; the templates are not yet validated by Azure.
 
 **GitHub Actions, Phase 5 (2026-12-04 UTC, pull request #4):** all five jobs passed on
 GitHub-hosted Ubuntu runners with Python 3.13.18: information 27, registration 180, tooling
@@ -541,7 +549,7 @@ and without JavaScript. Test plan and results:
 | 4 | CI and deployment readiness | ✅ Complete |
 | 5 | Final local release preparation, Azure setup and information website deployment | 🟡 Local release preparation complete; Azure setup and deployment not started |
 | 6 | Azure SQL and registration website deployment | ⏳ Planned |
-| 7 | Instructor Windows Server and Ubuntu VM templates and deployments | ⏳ Planned |
+| 7 | Instructor Windows Server and Ubuntu VM templates and deployments | 🟡 Templates prepared and validated locally; Template Specs and deployments not started |
 | 8 | Cloud integration and functional verification | ⏳ Planned |
 | 9 | Security, governance, backup and recovery | ⏳ Planned |
 | 10 | Documentation, video and resource cleanup | ⏳ Planned |
@@ -594,11 +602,12 @@ captures stay in `evidence/raw/` (git-ignored). See [evidence/README.md](evidenc
 
 **Current limitations**
 
-- Registrations are stored in local SQLite only; nothing is deployed to Azure yet
+- Local development stores registrations in SQLite. The Azure resources exist, but their functional verification (tests A-00 to A-05e) is not yet recorded in this repository
 - Azure SQL connectivity is prepared but unverified: the ODBC driver's presence in the App
   Service image, the managed-identity sign-in, firewall rules and permissions can only be
   checked in Azure. pyodbc cannot load on the development Mac (no unixODBC, by decision);
   it is only needed in Azure
+- Instructor VM templates: default size `Standard_D2als_v6` (the originally proposed `Standard_B2s` / `Standard_B1s` are not available to the demonstration subscription in Canada East; see [template-changes.md](documentation/template-changes.md)); the templates have not yet been validated by Azure
 - No email delivery: the confirmation page says so explicitly
 - No administrative interface and no user authentication
 - No rate limiting (planned at the App Service level before public use)
@@ -640,8 +649,8 @@ The repository is private. No license has been chosen yet; all rights are reserv
 | [security.md](documentation/security.md) | Implemented and planned security controls |
 | [testing-checklist.md](documentation/testing-checklist.md) | Local, browser and Azure test cases with results |
 | [ci-deployment-readiness.md](documentation/ci-deployment-readiness.md) | CI workflow, gunicorn, packaging, vulnerability scanning, configuration matrix, health checks, Azure SQL readiness checklist |
-| [deployment-guide.md](documentation/deployment-guide.md) | Azure runbook: settings reference, Phase 5 information website, Phase 6 Azure SQL and registration website, ODBC driver checks, logs and troubleshooting |
+| [deployment-guide.md](documentation/deployment-guide.md) | Azure runbook: settings reference, Phase 5 information website, Phase 6 Azure SQL and registration website, ODBC driver checks, logs and troubleshooting, Phase 7 Template Specs in the portal |
 | [resource-configuration.md](documentation/resource-configuration.md) | Planned Azure names, tags, Web App and Azure SQL settings, SKUs |
 | [cost-management.md](documentation/cost-management.md) | What can incur charges, proposed SKUs, estimates |
-| [template-changes.md](documentation/template-changes.md) | ARM template change record |
+| [template-changes.md](documentation/template-changes.md) | Instructor VM templates: Microsoft sources, every change and its purpose, image/size/quota checks, validation, open points |
 | [implementation-log.md](documentation/implementation-log.md) | Work log and review findings |
