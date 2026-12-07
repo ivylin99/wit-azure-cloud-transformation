@@ -1,6 +1,9 @@
 # Scripts
 
-## `sync_design_tokens.py` (in use)
+All scripts use only the Python standard library. Packaging, template validation and the
+SQLite utilities are tested in `tests/tools/`; the design sync check runs in CI.
+
+## `sync_design_tokens.py`
 
 Copies the shared design-system files (`design-system/tokens.css` and
 `design-system/components.css`) into each app's `static/css/` folder, because each app
@@ -11,7 +14,7 @@ python scripts/sync_design_tokens.py          # copy the files
 python scripts/sync_design_tokens.py --check  # fail if any copy is out of date (for CI)
 ```
 
-## `package_app.py` (in use)
+## `package_app.py`
 
 Builds the deployment package of each app (runtime files only) and, with `--zip`, the
 archive that is deployed to App Service: `build/wit-information.zip` and
@@ -25,7 +28,7 @@ python scripts/package_app.py --output build --zip               # both apps (bu
 python scripts/package_app.py registration-app --output build --zip
 ```
 
-## `inspect_sqlite.py` (in use)
+## `inspect_sqlite.py`
 
 Read-only view of the local registration database: tables, schema, count, and optionally
 the latest references and timestamps. Never prints names or emails; never creates or
@@ -39,8 +42,9 @@ python scripts/inspect_sqlite.py --db path/to/other.db
 
 ## `migrate_sqlite_submission_key.py` (local SQLite only)
 
-Adds the `submission_key` column (database-level duplicate protection) to a development
-database created before the Phase 5 preparation. It rebuilds the table in one transaction,
+Upgrades a local development database created by an earlier version of the schema,
+which lacked the `submission_key` column (database-level duplicate protection); the
+registration app stops at startup with instructions when it finds such a database. It rebuilds the table in one transaction,
 gives existing rows unique `legacy-<reference>` keys and keeps every other value.
 
 ```bash
@@ -54,29 +58,16 @@ counts and file names are printed. Alternative: stop the app, move the old file 
 let the app create a new, empty database on its next start. The Azure SQL database is
 created new from `database/azure-sql-schema.sql`; nothing is migrated there.
 
-The SQLite and packaging scripts above use only the Python standard library and are tested in `tests/tools/`.
-
-## `validate_arm_templates.py` (in use)
+## `validate_arm_templates.py`
 
 Offline checks of the instructor VM templates in `infrastructure/templates/` (no Azure
 access): JSON and template schema, balanced expressions, declared and used parameters and
 variables, `dependsOn` targets, and the project rules (no public IP, no inbound allow rule,
-required tags, Standard SSD, Canada East, secure parameters, SSH keys only for Ubuntu,
-Windows Server 2019 only, non-overlapping address spaces, unmodified Microsoft originals,
-example parameter files without secrets). Exit code 1 on any problem. It does not replace
+required tags, Standard SSD, Canada East default, secure parameters, SSH keys only for
+Ubuntu, Windows Server 2019 only, no network resources other than the NIC, NIC bound to
+`subnetId`, unmodified Microsoft originals, example parameter files without secrets). Exit code 1 on any problem. It does not replace
 Azure's own validation at publish and deployment time.
 
 ```bash
 python scripts/validate_arm_templates.py
 ```
-
-## Azure CLI helpers (planned)
-
-Scripts for later phases, for example creating Template Specs, assigning scoped RBAC
-roles and cleaning up demo resources.
-
-Rules for every script:
-
-- No hard-coded subscription IDs, tenant IDs, passwords or keys
-- Read values from parameters or environment variables
-- Print what will be created or deleted before doing it

@@ -2,16 +2,15 @@
 
 The instructor VM templates in this folder are derived from Microsoft's
 [Azure Quickstart Templates](https://github.com/Azure/azure-quickstart-templates),
-which are published under the MIT License. This notice covers those templates only. It is
-not a licence for the rest of this repository.
+which are published under the MIT License. This notice covers those templates only. The
+rest of this repository is licensed separately (see [LICENSE](../../LICENSE)).
 
 | File in this repository | Upstream file | Upstream commit |
 |---|---|---|
 | `windows-server-2019/azuredeploy.original.json` (unmodified copy) and `windows-server-2019/azuredeploy.json` (modified) | `quickstarts/microsoft.compute/vm-simple-windows/azuredeploy.json` | `7dd2f0888fb542094676bb4939119e79a156292e` |
 | `ubuntu-2204/azuredeploy.original.json` (unmodified copy) and `ubuntu-2204/azuredeploy.json` (modified) | `quickstarts/microsoft.compute/vm-simple-linux/azuredeploy.json` | `39628293ee6cc2833293c09ff1a19129916dedb6` |
 
-The modifications are listed in
-[documentation/template-changes.md](../../documentation/template-changes.md).
+The modifications are listed in [README.md](README.md#changes-from-the-microsoft-originals).
 
 ## Upstream licence (Azure/azure-quickstart-templates)
 

@@ -10,8 +10,8 @@ import migrate_sqlite_submission_key as migration
 
 ROOT = Path(__file__).resolve().parents[2]
 CURRENT_SCHEMA = (ROOT / "database" / "sqlite-schema.sql").read_text()
-# The schema of development databases created before Phase 5 (no submission_key).
-PHASE_4_SCHEMA = """
+# The schema of development databases created by an earlier schema version (no submission_key).
+LEGACY_SCHEMA = """
 CREATE TABLE registrations (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     reference   VARCHAR(20)  NOT NULL UNIQUE,
@@ -43,7 +43,7 @@ def old_database(tmp_path) -> Path:
     path = tmp_path / "registrations.db"
     connection = sqlite3.connect(path)
     with connection:
-        connection.executescript(PHASE_4_SCHEMA)
+        connection.executescript(LEGACY_SCHEMA)
         connection.executemany("INSERT INTO registrations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", ROWS)
     connection.close()
     return path

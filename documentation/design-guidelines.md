@@ -1,11 +1,7 @@
 # Design Guidelines
 
-The shared visual design system for the WIT Informational Website (Phase 2) and the
-Student Registration app (Phase 3).
-
-> **Status:** tokens and the informational website's components are implemented
-> (Phase 2). The registration app already loads the shared tokens. Its form and
-> status-message components are specified below and are built in Phase 3.
+The shared visual design system for the WIT information website and the student
+registration website.
 
 ## Principles
 
@@ -55,8 +51,8 @@ Components should use the **semantic aliases** (`--color-text`, `--color-primary
 | `--color-gray-200` | `#dde4ee` | Borders | n/a |
 | Status | success `#15803d`, error `#b91c1c`, warning `#b45309` | Messages and badges | text on matching tint ≥ 4.5:1 |
 
-The Phase 1 teal (`#0f8a8a`) measured 4.18:1 on white, below the 4.5:1 AA minimum for
-text, so links now use `--color-teal-700`.
+A lighter teal (`#0f8a8a`) measures 4.18:1 on white, below the 4.5:1 AA minimum for
+text, so links use `--color-teal-700`.
 
 ### Typography
 
@@ -104,7 +100,7 @@ documentation; the media queries repeat these literal values.
 
 Jinja macros live in `information-app/templates/macros/ui.html`.
 
-## Components (registration website, Phase 3)
+## Components (registration website)
 
 | Component | Specification |
 |---|---|

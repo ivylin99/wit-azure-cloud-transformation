@@ -4,10 +4,8 @@
 -- database (not master) as the server's Microsoft Entra administrator, after the
 -- web app's system-assigned managed identity has been enabled.
 --
--- Not yet executed against any Azure resource.
---
 -- Replace <registration-web-app-name> with the web app's name (the managed
--- identity's display name), e.g. the proposed app-wit-registration-ll26.
+-- identity's display name).
 --
 -- Least privilege: the registration workflow only inserts registrations and reads
 -- them back (confirmation page, duplicate check, readiness SELECT 1). The app's
