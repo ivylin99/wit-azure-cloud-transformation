@@ -70,7 +70,7 @@ JavaScript disabled:
 Not tested: Safari, Firefox, real mobile devices, screen readers, 200 % browser zoom and
 automated accessibility tools. Full WCAG conformance is not claimed.
 
-## Previous Azure deployment results
+## Azure deployment results
 
 During the project, before the Azure resources were deleted:
 

@@ -241,15 +241,10 @@ course project.
 
 ## 14. Credits and References
 
-- VM templates derived from [Azure Quickstart Templates](https://github.com/Azure/azure-quickstart-templates)
-  (`vm-simple-windows`, `vm-simple-linux`), MIT License, Copyright (c) 2015 Microsoft
-  Azure; see [THIRD-PARTY-NOTICES.md](infrastructure/templates/THIRD-PARTY-NOTICES.md)
+- VM templates derived from Microsoft's [Azure Quickstart Templates](https://github.com/Azure/azure-quickstart-templates)
+  (`vm-simple-windows`, `vm-simple-linux`); see
+  [THIRD-PARTY-NOTICES.md](infrastructure/templates/THIRD-PARTY-NOTICES.md)
 - Microsoft Learn: [Python on App Service](https://learn.microsoft.com/azure/app-service/configure-language-python),
   [ZIP deployment](https://learn.microsoft.com/azure/app-service/deploy-zip),
   [Azure SQL with Python](https://learn.microsoft.com/azure/azure-sql/database/azure-sql-python-quickstart),
   [Template specs](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs)
-
-**License:** no open-source license is granted for the original project code; all rights
-reserved. It is shared for academic and portfolio purposes. Microsoft's templates and the
-parts of the customized templates derived from them remain under Microsoft's MIT License
-(see [THIRD-PARTY-NOTICES.md](infrastructure/templates/THIRD-PARTY-NOTICES.md)).

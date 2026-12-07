@@ -2,8 +2,7 @@
 
 The instructor VM templates in this folder are derived from Microsoft's
 [Azure Quickstart Templates](https://github.com/Azure/azure-quickstart-templates),
-which are published under the MIT License. This notice covers those templates only. It is
-not a licence for the rest of this repository.
+which are published under the MIT License. This notice covers those templates.
 
 | File in this repository | Upstream file | Upstream commit |
 |---|---|---|

@@ -7,7 +7,7 @@ in with an administrator password entered at deployment time (never stored in a 
 | File | Purpose |
 |---|---|
 | `azuredeploy.json` | Customized template to deploy or publish as a Template Spec |
-| `azuredeploy.original.json` | Unmodified Microsoft Quickstart template `vm-simple-windows` (MIT License), kept for comparison |
+| `azuredeploy.original.json` | Unmodified Microsoft Quickstart template `vm-simple-windows` (see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)), kept for comparison |
 | `azuredeploy.parameters.example.json` | Example parameters with placeholders only |
 
 For a local parameter file with real values, copy the example to

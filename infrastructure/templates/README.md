@@ -189,9 +189,8 @@ byte-identical to the upstream files (SHA-256) and that the example parameter fi
 contain no secrets. Azure validates the templates again when they are deployed or
 published.
 
-## License
+## Source attribution
 
 Both templates are derived from
-[Azure/azure-quickstart-templates](https://github.com/Azure/azure-quickstart-templates),
-MIT License, Copyright (c) 2015 Microsoft Azure. The license text is in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[Azure/azure-quickstart-templates](https://github.com/Azure/azure-quickstart-templates).
+The upstream copyright and license notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
