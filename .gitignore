@@ -38,7 +38,7 @@ instance/
 # Backups written by scripts/migrate_sqlite_submission_key.py
 *.backup-*
 
-# ---------- Course and team material (never publish) ----------
+# ---------- Office documents and private material ----------
 *.pdf
 *.docx
 *.doc
