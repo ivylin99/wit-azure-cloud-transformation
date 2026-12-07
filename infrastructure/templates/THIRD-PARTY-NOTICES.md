@@ -10,8 +10,7 @@ not a licence for the rest of this repository.
 | `windows-server-2019/azuredeploy.original.json` (unmodified copy) and `windows-server-2019/azuredeploy.json` (modified) | `quickstarts/microsoft.compute/vm-simple-windows/azuredeploy.json` | `7dd2f0888fb542094676bb4939119e79a156292e` |
 | `ubuntu-2204/azuredeploy.original.json` (unmodified copy) and `ubuntu-2204/azuredeploy.json` (modified) | `quickstarts/microsoft.compute/vm-simple-linux/azuredeploy.json` | `39628293ee6cc2833293c09ff1a19129916dedb6` |
 
-The modifications are listed in
-[documentation/template-changes.md](../../documentation/template-changes.md).
+The modifications are listed in [README.md](README.md#changes-from-the-microsoft-originals).
 
 ## Upstream licence (Azure/azure-quickstart-templates)
 

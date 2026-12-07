@@ -6,9 +6,8 @@
 -- and its managed identity receives data permissions only (step 2:
 -- azure-sql-app-user.sql).
 --
--- Not yet executed against any Azure resource. Columns, types and constraints must
--- match registration-app/models.py; registration-app/tests/test_database.py checks
--- this at the DDL level, not on a live database.
+-- Columns, types and constraints must match registration-app/models.py;
+-- registration-app/tests/test_database.py checks this at the DDL level.
 --
 -- NVARCHAR stores Unicode names. submission_key holds a SHA-256 hex string (ASCII),
 -- so VARCHAR is enough. created_at is a DATETIMEOFFSET in UTC (+00:00); the app

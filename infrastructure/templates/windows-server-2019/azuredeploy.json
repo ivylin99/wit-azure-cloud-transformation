@@ -10,7 +10,7 @@
       "commit": "7dd2f0888fb542094676bb4939119e79a156292e",
       "license": "MIT License, Copyright (c) 2015 Microsoft Azure. See infrastructure/templates/THIRD-PARTY-NOTICES.md"
     },
-    "modifications": "Customized for the WIT Cloud Transformation project. Every change is listed in documentation/template-changes.md; the unmodified original is azuredeploy.original.json."
+    "modifications": "Customized for the WIT Cloud Transformation project. Every change is listed in infrastructure/templates/README.md; the unmodified original is azuredeploy.original.json."
   },
   "parameters": {
     "vmName": {
@@ -68,7 +68,7 @@
         "Standard_D2als_v6"
       ],
       "metadata": {
-        "description": "Approved small VM sizes. Default Standard_D2als_v6 (2 vCPUs, 4 GB, NVMe): available to the demonstration subscription in Canada East. Standard_B2s (originally proposed) and the B-series v2 sizes need a size-access or quota request first (see documentation/template-changes.md)."
+        "description": "Approved small VM sizes. Default Standard_D2als_v6 (2 vCPUs, 4 GB, NVMe): Check size availability and vCPU quota for the target subscription and region before deploying (see infrastructure/templates/README.md)."
       }
     },
     "location": {

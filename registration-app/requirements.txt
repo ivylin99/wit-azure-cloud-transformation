@@ -7,5 +7,5 @@ gunicorn>=23,<28
 # but imported only when Azure SQL is configured, so local SQLite development and
 # the tests do not need it to load. At run time it needs the unixODBC library and
 # Microsoft ODBC Driver 18 for SQL Server from the host system: their presence in
-# App Service must be verified there (see documentation/deployment-guide.md).
+# App Service is checked as described in documentation/azure-deployment.md.
 pyodbc>=5.2,<6
