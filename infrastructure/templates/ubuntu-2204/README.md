@@ -7,7 +7,7 @@ in with an SSH public key only; password sign-in is disabled.
 | File | Purpose |
 |---|---|
 | `azuredeploy.json` | Customized template to deploy or publish as a Template Spec |
-| `azuredeploy.original.json` | Unmodified Microsoft Quickstart template `vm-simple-linux` (MIT License), kept for comparison |
+| `azuredeploy.original.json` | Unmodified Microsoft Quickstart template `vm-simple-linux` (see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)), kept for comparison |
 | `azuredeploy.parameters.example.json` | Example parameters with placeholders only |
 
 For a local parameter file with real values, copy the example to
