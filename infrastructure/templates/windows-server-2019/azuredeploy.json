@@ -68,7 +68,7 @@
         "Standard_D2als_v6"
       ],
       "metadata": {
-        "description": "Approved small VM sizes. Default Standard_D2als_v6 (2 vCPUs, 4 GB, NVMe): Check size availability and vCPU quota for the target subscription and region before deploying (see infrastructure/templates/README.md)."
+        "description": "Approved small VM sizes. Default Standard_D2als_v6 (2 vCPUs, 4 GB, NVMe). Check size availability and vCPU quota for the target subscription and region before deploying (see infrastructure/templates/README.md)."
       }
     },
     "location": {
