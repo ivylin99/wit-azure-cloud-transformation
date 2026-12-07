@@ -114,6 +114,27 @@ Text columns use SQLAlchemy `Unicode` (`NVARCHAR` on SQL Server). Locally the ap
 the table on first start; in production it never runs DDL and the schema comes from
 `database/azure-sql-schema.sql`.
 
+### Azure SQL connection
+
+On Azure the registration app reads only `AZURE_SQL_SERVER` and `AZURE_SQL_DATABASE` and
+builds the connection itself (`registration-app/database.py`):
+
+```text
+Driver={ODBC Driver 18 for SQL Server};Server=tcp:<server>.database.windows.net,1433;
+Database=<database>;Encrypt=yes;TrustServerCertificate=no;Connection Timeout=30;
+Authentication=ActiveDirectoryMsi
+```
+
+- `ActiveDirectoryMsi` without a user ID makes the ODBC driver sign in with the web app's
+  **system-assigned managed identity**; no user name, password or token is stored.
+- The SQL server uses Microsoft Entra-only authentication. The identity's contained
+  database user (`database/azure-sql-app-user.sql`) has `SELECT` and `INSERT` on
+  `dbo.registrations` only.
+- The server name must be a `*.database.windows.net` host and the database name may only
+  contain letters, digits, `-` and `_`, so settings cannot add or weaken options.
+- 30 s sign-in and query timeouts; pooled connections are checked before use and replaced
+  after 30 minutes.
+
 ## Build, test and deployment flow
 
 ```

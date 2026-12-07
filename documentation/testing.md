@@ -70,6 +70,19 @@ JavaScript disabled:
 Not tested: Safari, Firefox, real mobile devices, screen readers, 200 % browser zoom and
 automated accessibility tools. Full WCAG conformance is not claimed.
 
+## Previous Azure deployment results
+
+During the project, before the Azure resources were deleted:
+
+- both web applications ran on Azure App Service from their ZIP packages;
+- registrations were stored in Azure SQL Database through the registration app's
+  system-assigned managed identity;
+- Windows Server 2019 and Ubuntu 22.04 LTS VMs were deployed from the customized templates
+  with a test instructor account.
+
+Azure Policy rejection of non-approved images was not verified. The resources no longer
+exist, so these results cannot be re-checked without a new deployment.
+
 ## Azure verification checklist
 
 Use after a new deployment (details in [azure-deployment.md](azure-deployment.md#11-verify-health-and-registration-persistence)):
