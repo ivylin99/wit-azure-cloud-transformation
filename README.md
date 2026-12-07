@@ -249,6 +249,7 @@ course project.
   [Azure SQL with Python](https://learn.microsoft.com/azure/azure-sql/database/azure-sql-python-quickstart),
   [Template specs](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs)
 
-**License:** the original project code is released under the [MIT License](LICENSE).
-Microsoft's templates and the parts of the customized templates derived from them remain
-under Microsoft's MIT License notice.
+**License:** no open-source license is granted for the original project code; all rights
+reserved. It is shared for academic and portfolio purposes. Microsoft's templates and the
+parts of the customized templates derived from them remain under Microsoft's MIT License
+(see [THIRD-PARTY-NOTICES.md](infrastructure/templates/THIRD-PARTY-NOTICES.md)).
