@@ -1,0 +1,19 @@
+{% from "macros/ui.html" import brand, icon %}
+<header class="site-header" data-site-header>
+  <div class="container site-header__inner">
+    {{ brand("#home", institution_short, institution_name) }}
+    <nav class="nav" aria-label="Primary">
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" data-nav-toggle>
+        {{ icon("menu", "icon nav-toggle__open") }}{{ icon("close", "icon nav-toggle__close") }}
+        <span class="visually-hidden" data-nav-toggle-label>Open menu</span>
+      </button>
+      <ul class="nav__list" id="primary-navigation">
+        {% for item in nav_items %}
+        <li>
+          <a class="nav__link{% if loop.last %} nav__link--cta{% endif %}" href="#{{ item.anchor }}" data-nav-link>{{ item.label }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>

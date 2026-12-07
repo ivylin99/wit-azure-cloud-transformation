@@ -1,8 +1,158 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import icon, text_field, select_field, field_error, described_by %}
+{% block title %}{% if errors %}Error: {% endif %}Student Registration | {{ institution_short }}{% endblock %}
 {% block content %}
-<!-- Phase 2: registration form (name, email, campus, school, program) -->
-<section class="placeholder">
-  <h1>Student Registration</h1>
-  <p>Registration form: under construction (Phase 1 skeleton).</p>
+<section class="page-intro" aria-labelledby="page-title">
+  <div class="container">
+    <p class="eyebrow">Student registration</p>
+    <h1 class="page-intro__title" id="page-title">Register as a {{ institution_short }} student</h1>
+    <p class="page-intro__lead">
+      Complete the form below to register your interest in studying at {{ institution_short }}. It takes four short
+      steps, and you will receive a registration reference when you submit.
+    </p>
+    <ol class="steps" aria-label="Registration steps">
+      <li class="steps__item"><span class="steps__number" aria-hidden="true">1</span>Personal information</li>
+      <li class="steps__item"><span class="steps__number" aria-hidden="true">2</span>Campus</li>
+      <li class="steps__item"><span class="steps__number" aria-hidden="true">3</span>School and program</li>
+      <li class="steps__item"><span class="steps__number" aria-hidden="true">4</span>Review and submit</li>
+    </ol>
+  </div>
 </section>
+
+<div class="container registration-layout">
+  <div class="registration-main">
+    {% if alert %}
+    <div class="alert alert--error" role="alert">
+      {{ icon("alert", "alert__icon") }}
+      <div><p class="alert__title">Registration not saved</p><p>{{ alert }}</p></div>
+    </div>
+    {% endif %}
+
+    <div class="error-summary" id="error-summary" tabindex="-1" role="alert" aria-labelledby="error-summary-title"{% if not error_list %} hidden{% endif %} data-error-summary>
+      <h2 class="error-summary__title" id="error-summary-title" data-error-summary-title>
+        {% if error_list|length == 1 %}There is 1 problem with your registration{% else %}There are {{ error_list|length }} problems with your registration{% endif %}
+      </h2>
+      <ul class="error-summary__list" data-error-summary-list>
+        {% for name, message in error_list %}
+        <li><a href="#field-{{ name }}">{{ message }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <form class="form-card" method="post" action="{{ url_for('register') }}" data-registration-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="submission_token" value="{{ submission_token() }}">
+      <p class="form-card__note">
+        Fields marked <span class="field__required">*</span> are required. This is a demonstration: please use
+        made-up details, not real personal information.
+      </p>
+
+      <fieldset class="form-section">
+        <legend class="form-section__legend"><span class="form-section__number" aria-hidden="true">1</span>Personal information</legend>
+        <div class="form-grid form-grid--2">
+          {{ text_field("first_name", "First name", values, errors, autocomplete="given-name", spellcheck="false") }}
+          {{ text_field("last_name", "Last name", values, errors, autocomplete="family-name", spellcheck="false") }}
+        </div>
+        {{ text_field("email", "Email address", values, errors, type="email", autocomplete="email", maxlength=254, spellcheck="false",
+                      hint="Used only to identify your registration. This demonstration does not send emails.") }}
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend class="form-section__legend"><span class="form-section__number" aria-hidden="true">2</span>Campus</legend>
+        {{ select_field("campus", "Campus", campuses, values, errors, "Select a campus",
+                        hint="Where you would like to study.") }}
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend class="form-section__legend"><span class="form-section__number" aria-hidden="true">3</span>School and program</legend>
+        <div class="form-grid form-grid--2">
+          {{ select_field("school", "School", schools, values, errors, "Select a school") }}
+
+          <div class="field{% if errors.get('program') %} field--invalid{% endif %}" data-field="program">
+            <label class="field__label" for="field-program">Program <span class="field__required" aria-hidden="true">*</span></label>
+            <p class="field__hint" id="program-hint">
+              <span class="badge">Demo content</span>
+              <span data-program-hint>Programs are listed under their school. They are illustrative only.</span>
+            </p>
+            <div class="select">
+              <select class="input select__control" id="field-program" name="program" required
+                      aria-describedby="{{ described_by('program', True) }}"
+                      {% if errors.get('program') %}aria-invalid="true"{% endif %} data-program-select>
+                <option value="">Select a program</option>
+                {#- Without JavaScript every program is listed, grouped by school; the
+                    server checks the school/program pairing. JavaScript narrows the
+                    list to the selected school. #}
+                {% for school in schools %}
+                <optgroup label="{{ school.label }}" data-school="{{ school.code }}">
+                  {% for program in school.programs %}
+                  <option value="{{ program.code }}"{% if values.get('program') == program.code %} selected{% endif %}>{{ program.label }}</option>
+                  {% endfor %}
+                </optgroup>
+                {% endfor %}
+              </select>
+            </div>
+            {{ field_error("program", errors) }}
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section form-section--last">
+        <legend class="form-section__legend"><span class="form-section__number" aria-hidden="true">4</span>Review and submit</legend>
+
+        <div class="review" data-review hidden>
+          <p class="review__intro">{{ icon("list", "review__icon") }}Check your details before submitting.</p>
+          <dl class="review__list" aria-live="polite">
+            <div><dt>Name</dt><dd data-review-name>Not entered yet</dd></div>
+            <div><dt>Email</dt><dd data-review-for="email">Not entered yet</dd></div>
+            <div><dt>Campus</dt><dd data-review-for="campus">Not selected yet</dd></div>
+            <div><dt>School</dt><dd data-review-for="school">Not selected yet</dd></div>
+            <div><dt>Program</dt><dd data-review-for="program">Not selected yet</dd></div>
+          </dl>
+        </div>
+        <p class="review__fallback" data-review-fallback>Check your details above before submitting.</p>
+
+        <div class="field field--checkbox{% if errors.get('confirm') %} field--invalid{% endif %}" data-field="confirm">
+          <div class="checkbox">
+            <input class="checkbox__input" type="checkbox" id="field-confirm" name="confirm" value="yes" required
+                   aria-describedby="confirm-error"{% if values.get('confirm') %} checked{% endif %}
+                   {% if errors.get('confirm') %}aria-invalid="true"{% endif %}>
+            <label class="checkbox__label" for="field-confirm">
+              I confirm that my information is accurate, and I understand that this registration is a demonstration
+              and not an application for admission.
+            </label>
+          </div>
+          {{ field_error("confirm", errors) }}
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn--primary btn--lg form-actions__submit" type="submit" data-submit>
+            <span data-submit-label>Submit registration</span>{{ icon("arrow-right", "btn__icon") }}
+          </button>
+          <p class="form-actions__note">You will see your registration reference on the next page.</p>
+        </div>
+      </fieldset>
+    </form>
+  </div>
+
+  <aside class="registration-aside" aria-label="Registration information">
+    <section class="info-card" aria-labelledby="next-title">
+      <h2 class="info-card__title" id="next-title">What happens next</h2>
+      <ol class="info-card__steps">
+        <li>Your details are checked and saved.</li>
+        <li>You receive a registration reference on screen.</li>
+        <li>Keep the reference for your records.</li>
+      </ol>
+      <p class="info-card__note">
+        Submitting this form is not an offer of admission or enrollment.
+      </p>
+    </section>
+    <section class="info-card" aria-labelledby="privacy-title">
+      <h2 class="info-card__title" id="privacy-title">{{ icon("shield", "info-card__icon") }}Your information</h2>
+      <p>
+        We ask only for your name, email and study choices. We never ask for passwords, ID numbers, dates of birth,
+        payment details or your home address.
+      </p>
+    </section>
+  </aside>
+</div>
 {% endblock %}

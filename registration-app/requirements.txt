@@ -1,7 +1,11 @@
-# Runtime dependencies for the Student Registration app (Azure App Service, Linux)
+# Runtime dependencies for the Student Registration app (Azure App Service, Linux).
+# Upper bounds stop a new major version from being installed without review.
 Flask>=3.1,<4
 SQLAlchemy>=2.0,<3
-gunicorn>=23
-# Azure SQL connectivity: enabled in the Azure SQL phase. Needs the Microsoft
-# ODBC Driver 18 for SQL Server, which the App Service Linux Python image includes.
-# pyodbc>=5.2
+gunicorn>=23,<28
+# Azure SQL Database driver for SQLAlchemy (mssql+pyodbc). Installed everywhere,
+# but imported only when Azure SQL is configured, so local SQLite development and
+# the tests do not need it to load. At run time it needs the unixODBC library and
+# Microsoft ODBC Driver 18 for SQL Server from the host system: their presence in
+# App Service is checked as described in documentation/azure-deployment.md.
+pyodbc>=5.2,<6

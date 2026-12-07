@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import button, icon %}
+{% block title %}{{ title }} | {{ institution_short }}{% endblock %}
+{% block content %}
+<div class="container confirmation">
+  <section class="confirmation-card confirmation-card--error" aria-labelledby="error-title">
+    <div class="confirmation-card__status">
+      {{ icon("alert", "confirmation-card__icon") }}
+      <p class="eyebrow">Error {{ status }}</p>
+    </div>
+    <h1 class="confirmation-card__title" id="error-title">{{ title }}</h1>
+    <p class="confirmation-card__lead">{{ message }}</p>
+    <div class="confirmation-card__actions">
+      {{ button("Return to the registration form", url_for("index"), "primary", "arrow-right") }}
+      {{ button("Back to the WIT website", information_url, "secondary", "arrow-left", icon_first=True) }}
+    </div>
+  </section>
+</div>
+{% endblock %}

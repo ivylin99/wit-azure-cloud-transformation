@@ -10,11 +10,16 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 ignore = []
 
 [tool.ruff.lint.isort]
-# Local modules of each independently deployed app
-known-first-party = ["app", "config", "models"]
+# Local modules of each independently deployed app, the scripts and the test helpers
+known-first-party = [
+  "app", "config", "content", "database", "forms", "models", "security", "services",
+  "harness", "inspect_sqlite", "migrate_sqlite_submission_key", "package_app", "support",
+  "validate_arm_templates",
+]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101"]
+# Tests assert freely and use fake, non-secret tokens.
+"**/tests/**" = ["S101", "S105", "S106"]
 
 [tool.pytest.ini_options]
 addopts = "-q"

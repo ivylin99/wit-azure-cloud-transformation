@@ -1,3 +1,4 @@
-# Runtime dependencies for the Informational Website (Azure App Service, Linux)
+# Runtime dependencies for the Informational Website (Azure App Service, Linux).
+# Upper bounds stop a new major version from being installed without review.
 Flask>=3.1,<4
-gunicorn>=23
+gunicorn>=23,<28

@@ -1,0 +1,84 @@
+{#- Reusable UI macros. Logo, brand, button and icon markup match the
+    informational website (same classes from components.css). Icons are
+    original, simple stroke drawings (24x24). -#}
+
+{% macro icon(name, class="icon") -%}
+<svg class="{{ class }}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {%- if name == "arrow-right" %}<path d="M5 12h14M13 6l6 6-6 6"/>
+  {%- elif name == "arrow-left" %}<path d="M19 12H5M11 6l-6 6 6 6"/>
+  {%- elif name == "check-circle" %}<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.2 9.5"/>
+  {%- elif name == "alert" %}<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>
+  {%- elif name == "info" %}<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>
+  {%- elif name == "shield" %}<path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>
+  {%- elif name == "list" %}<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>
+  {%- endif %}
+</svg>
+{%- endmacro %}
+
+{% macro logo_mark(class="logo-mark") -%}
+<svg class="{{ class }}" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
+  <rect width="40" height="40" rx="9" class="logo-mark__bg"/>
+  <path d="M9 13l5.5 15L20 17l5.5 11L31 13" class="logo-mark__w"/>
+</svg>
+{%- endmacro %}
+
+{% macro brand(href, institution_short, institution_name) -%}
+<a class="brand" href="{{ href }}">
+  {{ logo_mark() }}
+  <span class="brand__text">
+    <span class="brand__name">{{ institution_short }}</span>
+    <span class="brand__full">{{ institution_name }}</span>
+  </span>
+</a>
+{%- endmacro %}
+
+{#- variant: primary | secondary | on-dark | ghost-on-dark -#}
+{% macro button(label, href, variant="primary", icon_name=None, size=None, icon_first=False) -%}
+<a class="btn btn--{{ variant }}{% if size %} btn--{{ size }}{% endif %}" href="{{ href }}">
+  {% if icon_name and icon_first %}{{ icon(icon_name, "btn__icon btn__icon--lead") }}{% endif %}<span>{{ label }}</span>{% if icon_name and not icon_first %}{{ icon(icon_name, "btn__icon") }}{% endif %}
+</a>
+{%- endmacro %}
+
+{# ---------- Form macros ---------- #}
+
+{% macro field_error(name, errors) -%}
+<p class="field__error" id="{{ name }}-error"{% if not errors.get(name) %} hidden{% endif %}>
+  {{ icon("alert", "field__error-icon") }}<span data-error-text>{{ errors.get(name, "") }}</span>
+</p>
+{%- endmacro %}
+
+{% macro described_by(name, hint) -%}
+{% if hint %}{{ name }}-hint {% endif %}{{ name }}-error
+{%- endmacro %}
+
+{% macro text_field(name, label, values, errors, type="text", autocomplete=None, hint=None, maxlength=100, spellcheck=None) -%}
+<div class="field{% if errors.get(name) %} field--invalid{% endif %}" data-field="{{ name }}">
+  <label class="field__label" for="field-{{ name }}">{{ label }} <span class="field__required" aria-hidden="true">*</span></label>
+  {% if hint %}<p class="field__hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+  <input class="input" id="field-{{ name }}" name="{{ name }}" type="{{ type }}"
+         value="{{ values.get(name, '') }}" maxlength="{{ maxlength }}" required
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if spellcheck is not none %}spellcheck="{{ spellcheck }}"{% endif %}
+         aria-describedby="{{ described_by(name, hint) }}"
+         {% if errors.get(name) %}aria-invalid="true"{% endif %}>
+  {{ field_error(name, errors) }}
+</div>
+{%- endmacro %}
+
+{% macro select_field(name, label, options, values, errors, placeholder, hint=None) -%}
+<div class="field{% if errors.get(name) %} field--invalid{% endif %}" data-field="{{ name }}">
+  <label class="field__label" for="field-{{ name }}">{{ label }} <span class="field__required" aria-hidden="true">*</span></label>
+  {% if hint %}<p class="field__hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+  <div class="select">
+    <select class="input select__control" id="field-{{ name }}" name="{{ name }}" required
+            aria-describedby="{{ described_by(name, hint) }}"
+            {% if errors.get(name) %}aria-invalid="true"{% endif %}>
+      <option value="">{{ placeholder }}</option>
+      {% for option in options %}
+      <option value="{{ option.code }}"{% if values.get(name) == option.code %} selected{% endif %}>{{ option.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {{ field_error(name, errors) }}
+</div>
+{%- endmacro %}
