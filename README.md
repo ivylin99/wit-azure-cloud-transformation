@@ -232,6 +232,26 @@ The project is complete. During the project:
 - Windows Server 2019 and Ubuntu 22.04 LTS VMs were deployed from the customized
   templates with a test instructor account.
 
+### Deployment screenshots
+
+Captured while the apps were running on Azure.
+
+**Information website.** The home page served from Azure App Service, with links to the
+campuses, schools and student registration.
+
+![WIT information website home page on Azure App Service](documentation/images/information-website-home.png)
+
+**Registration confirmation.** A test registration submitted through the registration
+website, with its generated reference number.
+
+![Registration confirmation page showing reference WIT-R3FNP6R8](documentation/images/registration-confirmation.png)
+
+**Stored records in Azure SQL Database.** The same registration (`WIT-R3FNP6R8`) queried in
+the Azure portal Query editor, confirming the app wrote to the database through its
+managed identity. A personal email address has been blurred.
+
+![Azure SQL Database Query editor listing registration records](documentation/images/azure-sql-registration-records.png)
+
 The Azure resources have since been deleted to avoid ongoing costs, so the websites are
 not currently online.
 
